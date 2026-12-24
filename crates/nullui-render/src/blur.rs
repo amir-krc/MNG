@@ -127,7 +127,10 @@ impl Blur {
         level.image.create_view(&Default::default())
     }
 
-    #[expect(clippy::too_many_arguments, reason = "one private call site per pass kind")]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one private call site per pass kind"
+    )]
     fn pass(
         &self,
         device: &wgpu::Device,
@@ -151,8 +154,11 @@ impl Blur {
 /// The part of a level that covers `region`, with a texel of slack.
 fn scissor(region: Region, level: usize, size: &Level) -> [u32; 4] {
     let factor = (1 << level) as f32;
-    let low = |value: f32, limit: u32| ((value / factor).floor() - 2.0).clamp(0.0, limit as f32 - 1.0) as u32;
-    let high = |value: f32, limit: u32| ((value / factor).ceil() + 2.0).clamp(1.0, limit as f32) as u32;
+    let low = |value: f32, limit: u32| {
+        ((value / factor).floor() - 2.0).clamp(0.0, limit as f32 - 1.0) as u32
+    };
+    let high =
+        |value: f32, limit: u32| ((value / factor).ceil() + 2.0).clamp(1.0, limit as f32) as u32;
     let (x, y) = (low(region[0], size.width), low(region[1], size.height));
     [
         x,
@@ -195,7 +201,9 @@ pub(crate) fn filter_group(
             },
             wgpu::BindGroupEntry {
                 binding: 1,
-                resource: wgpu::BindingResource::TextureView(&source.create_view(&Default::default())),
+                resource: wgpu::BindingResource::TextureView(
+                    &source.create_view(&Default::default()),
+                ),
             },
             wgpu::BindGroupEntry {
                 binding: 2,

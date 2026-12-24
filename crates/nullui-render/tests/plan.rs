@@ -31,7 +31,15 @@ fn neighbouring_fills_share_a_run_and_scale_to_pixels() {
 #[test]
 fn clips_nest_and_pop() {
     let scene = Scene {
-        commands: vec![clip(), clip(), fill(), DrawCmd::PopClip, fill(), DrawCmd::PopClip, fill()],
+        commands: vec![
+            clip(),
+            clip(),
+            fill(),
+            DrawCmd::PopClip,
+            fill(),
+            DrawCmd::PopClip,
+            fill(),
+        ],
     };
     let plan = plan(&scene, 1.0);
     let used: Vec<_> = plan.instances.iter().map(|quad| quad.extra[0]).collect();

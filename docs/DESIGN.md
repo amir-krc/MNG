@@ -39,13 +39,9 @@ State is a struct, `body` describes it, setters change it. See
 Controls and their animations are matched between frames by paint order, so a
 control that appears above others can inherit their motion. Keys are planned.
 
-## First milestone
+## Order of work
 
-1. B: a window on desktop and Android that draws `Fill`, `Text` and `Glass` from
-   a hand-written `App`.
-2. A: `column`, `row`, `text`, `button`, `card`, `toggle`, `slider`, `tab_bar`, spring motion, tested headless by
-   comparing `Scene` output.
-3. Together: the `Player` screen above running on an Android phone.
+Finish the library first. Demo apps and Android packaging come afterwards.
 
 ## Later
 

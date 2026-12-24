@@ -18,7 +18,3 @@ winit.workspace = true
 
 [target.'cfg(target_os = "android")'.dependencies]
 winit = { workspace = true, features = ["android-native-activity"] }
-
-[[example]]
-name = "hello_android"
-crate-type = ["cdylib"]

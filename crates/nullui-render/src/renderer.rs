@@ -146,7 +146,11 @@ impl Renderer {
         });
         let view = canvas.create_view(&Default::default());
         let mut encoder = device.create_command_encoder(&Default::default());
-        drop(begin(&mut encoder, &view, wgpu::LoadOp::Clear(wgpu::Color::BLACK)));
+        drop(begin(
+            &mut encoder,
+            &view,
+            wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+        ));
 
         let mut steps = plan.steps.iter().peekable();
         while let Some(instances) = &instances {
@@ -161,7 +165,9 @@ impl Renderer {
                     let reach = sigma * 3.0 + 48.0 * scale;
                     let [x, y, w, h] = quad.rect;
                     let region = [x - reach, y - reach, x + w + reach, y + h + reach];
-                    let image = self.blur.run(device, &mut encoder, &self.linear, &canvas, region, sigma);
+                    let image =
+                        self.blur
+                            .run(device, &mut encoder, &self.linear, &canvas, region, sigma);
                     Some(self.sampled(device, &image, &self.linear))
                 }
                 _ => None,
@@ -194,9 +200,19 @@ impl Renderer {
         }
 
         let settings = [0.0, 0.0, 0.0, f32::from(u8::from(self.srgb))];
-        let group = filter_group(device, &self.present_layout, &canvas, &self.nearest, settings);
+        let group = filter_group(
+            device,
+            &self.present_layout,
+            &canvas,
+            &self.nearest,
+            settings,
+        );
         {
-            let mut pass = begin(&mut encoder, target, wgpu::LoadOp::Clear(wgpu::Color::BLACK));
+            let mut pass = begin(
+                &mut encoder,
+                target,
+                wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+            );
             pass.set_pipeline(&self.present);
             pass.set_bind_group(0, &group, &[]);
             pass.draw(0..3, 0..1);
@@ -215,12 +231,26 @@ impl Renderer {
     ) -> HashMap<u32, wgpu::BindGroup> {
         let mut groups = HashMap::new();
         for step in &plan.steps {
-            let Step::Text { instance, text, style, rect, color } = step else {
+            let Step::Text {
+                instance,
+                text,
+                style,
+                rect,
+                color,
+            } = step
+            else {
                 continue;
             };
             let bits = [
-                style.size, style.line_height, f32::from(style.weight), rect.size.width, scale,
-                color.r, color.g, color.b, color.a,
+                style.size,
+                style.line_height,
+                f32::from(style.weight),
+                rect.size.width,
+                scale,
+                color.r,
+                color.g,
+                color.b,
+                color.a,
             ]
             .map(f32::to_bits);
             let key = (text.clone(), bits);
@@ -241,7 +271,8 @@ impl Renderer {
                 groups.insert(*instance, group.clone());
             }
         }
-        self.cache.retain(|_, glyphs| std::mem::take(&mut glyphs.used));
+        self.cache
+            .retain(|_, glyphs| std::mem::take(&mut glyphs.used));
         groups
     }
 
@@ -260,7 +291,11 @@ impl Renderer {
                 },
                 image.size(),
             );
-            self.sampled(device, &image.create_view(&Default::default()), &self.nearest)
+            self.sampled(
+                device,
+                &image.create_view(&Default::default()),
+                &self.nearest,
+            )
         });
         Glyphs {
             offset: [raster.x as f32, raster.y as f32],
@@ -306,7 +341,12 @@ impl Renderer {
                 usage: wgpu::BufferUsages::UNIFORM,
             })
         };
-        let frame = uniform(bytemuck::cast_slice(&[viewport[0], viewport[1], 0.0, scale]));
+        let frame = uniform(bytemuck::cast_slice(&[
+            viewport[0],
+            viewport[1],
+            0.0,
+            scale,
+        ]));
         let mut clips = plan.clips.clone();
         clips.resize(MAX_CLIPS * 2, [0.0; 4]);
         let clips = uniform(bytemuck::cast_slice(&clips));

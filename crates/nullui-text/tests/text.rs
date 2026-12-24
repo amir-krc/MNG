@@ -31,7 +31,11 @@ fn a_measured_width_does_not_wrap_again() {
     let mut engine = TextEngine::new();
     for text in ["Now playing", "در حال پخش است", "Volume صدا 50%"] {
         let size = engine.measure(text, STYLE, f32::INFINITY);
-        assert_eq!(engine.measure(text, STYLE, size.width).height, 22.0, "{text}");
+        assert_eq!(
+            engine.measure(text, STYLE, size.width).height,
+            22.0,
+            "{text}"
+        );
     }
 }
 

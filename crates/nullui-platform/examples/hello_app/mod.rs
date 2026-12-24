@@ -122,7 +122,12 @@ impl App for Hello {
             Color::hex(0x1c_1c1e)
         };
         let paper = if dark { 0x00_0000 } else { 0xf2_f2f7 };
-        fill(scene, Rect::new(0.0, 0.0, width, height), 0.0, Color::hex(paper));
+        fill(
+            scene,
+            Rect::new(0.0, 0.0, width, height),
+            0.0,
+            Color::hex(paper),
+        );
 
         // Bright shapes for the glass to bend.
         let colors = [0xff_9500, 0xff_2d55, 0xaf_52de, 0x00_7aff, 0x34_c759];

@@ -8,11 +8,9 @@ mod surface;
 pub use input::{elapsed, key, typed};
 
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
-use nullui_core::{
-    App, Environment, Event, Insets, Point, PointerPhase, Scene, Size, TextMeasure,
-};
+use nullui_core::{App, Environment, Event, Insets, Point, PointerPhase, Scene, Size, TextMeasure};
 use nullui_text::TextEngine;
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, Ime, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent};
@@ -89,12 +87,7 @@ impl Host {
 }
 
 /// Runs the event loop.
-fn drive(
-    events: EventLoop<()>,
-    title: &str,
-    app: impl App,
-    host: Host,
-) -> Result<(), Error> {
+fn drive(events: EventLoop<()>, title: &str, app: impl App, host: Host) -> Result<(), Error> {
     events.set_control_flow(ControlFlow::Wait);
     let mut runner = Runner {
         app,
@@ -204,15 +197,16 @@ impl<A: App> ApplicationHandler for Runner<A> {
     fn resumed(&mut self, events: &ActiveEventLoop) {
         let window = match &self.window {
             Some(window) => window.clone(),
-            None => match events.create_window(Window::default_attributes().with_title(&self.title))
-            {
-                Ok(window) => Arc::new(window),
-                Err(error) => {
-                    self.failure = Some(error.into());
-                    events.exit();
-                    return;
+            None => {
+                match events.create_window(Window::default_attributes().with_title(&self.title)) {
+                    Ok(window) => Arc::new(window),
+                    Err(error) => {
+                        self.failure = Some(error.into());
+                        events.exit();
+                        return;
+                    }
                 }
-            },
+            }
         };
         if let Err(error) = self.gpu.attach(window.clone()) {
             self.failure = Some(error);
