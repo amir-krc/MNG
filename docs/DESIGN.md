@@ -18,10 +18,9 @@ API, good-looking defaults in an Apple HIG style, and tools that check output.
 | Crate | Content | Owner |
 |---|---|---|
 | `nullui-core` | the contract: geometry, `DrawCmd`, `Event`, `App` | shared, frozen |
-| `nullui-view` | declarative views, state, identity, hit testing, focus | A |
+| `nullui-view` | declarative views, state, built-in controls, theme, hit testing, focus | A |
 | `nullui-layout` | parent proposes a size, child answers | A |
 | `nullui-motion` | springs and transitions | A |
-| `nullui-widgets` | components and theme | A |
 | `nullui-render` | wgpu renderer for every `DrawCmd`, liquid glass | B |
 | `nullui-text` | `TextMeasure` and glyph rasterization with cosmic-text | B |
 | `nullui-platform` | winit event loop driving an `App`, Android then desktop | B |
@@ -32,32 +31,19 @@ edit to the root manifest except a shared dependency line.
 Changing `nullui-core` needs the project owner to agree: write the proposal in
 `docs/proposals/` and keep working.
 
-## Target API (sketch for owner A)
+## API
 
-```rust
-#[derive(Default)]
-struct Player { volume: f32, tab: usize }
+State is a struct, `body` describes it, setters change it. See
+`crates/nullui-view/tests/controls.rs` for a complete screen.
 
-impl View for Player {
-    fn body(&self) -> impl View {
-        screen("Now playing", card((
-            slider(bind!(self.volume), 0.0..=100.0),
-            button("Save", |p: &mut Player| p.volume = 50.0),
-        )))
-        .tabs(bind!(self.tab), ["Home", "Library"])
-    }
-}
-
-fn main() { nullui::run(Player::default()) }
-```
-
-No entities, subscriptions or manual layout forwarding in application code.
+Controls and their animations are matched between frames by paint order, so a
+control that appears above others can inherit their motion. Keys are planned.
 
 ## First milestone
 
 1. B: a window on desktop and Android that draws `Fill`, `Text` and `Glass` from
    a hand-written `App`.
-2. A: `column`, `row`, `text`, `button`, spring press, tested headless by
+2. A: `column`, `row`, `text`, `button`, `card`, `toggle`, `slider`, `tab_bar`, spring motion, tested headless by
    comparing `Scene` output.
 3. Together: the `Player` screen above running on an Android phone.
 
