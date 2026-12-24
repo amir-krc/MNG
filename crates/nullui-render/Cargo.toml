@@ -1,0 +1,18 @@
+[package]
+name = "nullui-render"
+description = "wgpu renderer for the NullUI draw commands"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+bytemuck.workspace = true
+nullui-core.workspace = true
+nullui-text.workspace = true
+wgpu.workspace = true
+
+[dev-dependencies]
+pollster.workspace = true

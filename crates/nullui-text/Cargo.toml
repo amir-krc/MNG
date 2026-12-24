@@ -1,0 +1,13 @@
+[package]
+name = "nullui-text"
+description = "Text measurement and rasterization"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cosmic-text.workspace = true
+nullui-core.workspace = true

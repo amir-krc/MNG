@@ -1,0 +1,24 @@
+[package]
+name = "nullui-platform"
+description = "winit event loop driving a NullUI App"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+nullui-core.workspace = true
+nullui-render.workspace = true
+nullui-text.workspace = true
+pollster.workspace = true
+wgpu.workspace = true
+winit.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+winit = { workspace = true, features = ["android-native-activity"] }
+
+[[example]]
+name = "hello_android"
+crate-type = ["cdylib"]

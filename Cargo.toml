@@ -9,6 +9,13 @@ rust-version = "1.89"
 
 [workspace.dependencies]
 nullui-core = { path = "crates/nullui-core" }
+nullui-text = { path = "crates/nullui-text" }
+nullui-render = { path = "crates/nullui-render" }
+bytemuck = { version = "1.25", features = ["derive"] }
+cosmic-text = "0.19"
+pollster = "1.0"
+wgpu = "31"
+winit = "0.30"
 
 [workspace.lints.rust]
 unsafe_code = "deny"
