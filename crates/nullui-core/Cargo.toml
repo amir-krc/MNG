@@ -1,0 +1,9 @@
+[package]
+name = "nullui-core"
+description = "Shared types and the contract between the UI and the platform"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
