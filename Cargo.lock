@@ -5,3 +5,20 @@ version = 4
 [[package]]
 name = "nullui-core"
 version = "0.0.1"
+
+[[package]]
+name = "nullui-layout"
+version = "0.0.1"
+
+[[package]]
+name = "nullui-motion"
+version = "0.0.1"
+
+[[package]]
+name = "nullui-view"
+version = "0.0.1"
+dependencies = [
+ "nullui-core",
+ "nullui-layout",
+ "nullui-motion",
+]

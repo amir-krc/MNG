@@ -1,0 +1,14 @@
+[package]
+name = "nullui-view"
+description = "Declarative views and state for NullUI"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+nullui-core.workspace = true
+nullui-layout = { path = "../nullui-layout" }
+nullui-motion = { path = "../nullui-motion" }
+
+[lints]
+workspace = true
