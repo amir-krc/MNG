@@ -1,79 +1,165 @@
 use std::ops::RangeInclusive;
 use std::rc::Rc;
 
-use nullui_core::TextStyle;
-
-use crate::theme::{BODY, TITLE};
-
 /// Application state that can describe its own screen.
 pub trait View: Sized + 'static {
     /// Returns the screen for the current state.
     fn body(&self) -> Node<Self>;
+
+    /// Returns whether there is a screen to go back to.
+    fn can_go_back(&self) -> bool {
+        false
+    }
+
+    /// Leaves the current screen, for the system back gesture and Escape.
+    fn go_back(&mut self) {}
 }
 
 pub(crate) type Action<S> = Rc<dyn Fn(&mut S)>;
 pub(crate) type SetValue<S> = Rc<dyn Fn(&mut S, f32)>;
+pub(crate) type SetText<S> = Rc<dyn Fn(&mut S, String)>;
+
+#[derive(Clone, Copy)]
+pub(crate) enum TextRole {
+    Title,
+    Body,
+    Caption,
+}
 
 pub(crate) enum Kind<S> {
-    Text(String, TextStyle),
-    Button(String, Action<S>),
+    Text(String, TextRole),
+    Button {
+        label: String,
+        prominent: bool,
+        action: Action<S>,
+    },
+    Link {
+        label: String,
+        detail: String,
+        action: Action<S>,
+    },
     Column(Vec<Node<S>>),
     Row(Vec<Node<S>>),
-    Spacer,
     Card(Vec<Node<S>>),
+    Scroll(Vec<Node<S>>),
+    Spacer,
     Toggle(bool, Action<S>),
     Slider {
         value: f32,
         range: RangeInclusive<f32>,
         set: SetValue<S>,
     },
+    TextField {
+        placeholder: String,
+        value: String,
+        set: SetText<S>,
+    },
+    NavBar(String, Action<S>),
     Tabs {
         selected: usize,
         items: Vec<(String, Action<S>)>,
     },
+    Sheet {
+        open: bool,
+        dismiss: Action<S>,
+        children: Vec<Node<S>>,
+    },
 }
 
 /// One piece of a screen. Build it with the functions of this crate.
-pub struct Node<S>(pub(crate) Kind<S>);
+pub struct Node<S> {
+    pub(crate) key: Option<String>,
+    pub(crate) kind: Kind<S>,
+}
+
+impl<S> Node<S> {
+    fn new(kind: Kind<S>) -> Self {
+        Self { key: None, kind }
+    }
+
+    /// Names this node among its siblings, so that its animation, scroll
+    /// position and focus follow it when siblings appear or move.
+    #[must_use]
+    pub fn key(mut self, key: impl Into<String>) -> Self {
+        self.key = Some(key.into());
+        self
+    }
+}
 
 /// A large title.
 pub fn title<S>(text: impl Into<String>) -> Node<S> {
-    Node(Kind::Text(text.into(), TITLE))
+    Node::new(Kind::Text(text.into(), TextRole::Title))
 }
 
 /// Running text.
 pub fn body<S>(text: impl Into<String>) -> Node<S> {
-    Node(Kind::Text(text.into(), BODY))
+    Node::new(Kind::Text(text.into(), TextRole::Body))
 }
 
-/// A prominent button that changes the state when tapped.
+/// Smaller, quieter supporting text.
+pub fn caption<S>(text: impl Into<String>) -> Node<S> {
+    Node::new(Kind::Text(text.into(), TextRole::Caption))
+}
+
+/// The one prominent action of a screen.
 pub fn button<S>(label: impl Into<String>, action: impl Fn(&mut S) + 'static) -> Node<S> {
-    Node(Kind::Button(label.into(), Rc::new(action)))
+    Node::new(Kind::Button {
+        label: label.into(),
+        prominent: true,
+        action: Rc::new(action),
+    })
+}
+
+/// A quieter button for every other action.
+pub fn secondary_button<S>(label: impl Into<String>, action: impl Fn(&mut S) + 'static) -> Node<S> {
+    Node::new(Kind::Button {
+        label: label.into(),
+        prominent: false,
+        action: Rc::new(action),
+    })
+}
+
+/// A list row that opens something, with a quiet `detail` at its end.
+pub fn link<S>(
+    label: impl Into<String>,
+    detail: impl Into<String>,
+    action: impl Fn(&mut S) + 'static,
+) -> Node<S> {
+    Node::new(Kind::Link {
+        label: label.into(),
+        detail: detail.into(),
+        action: Rc::new(action),
+    })
 }
 
 /// Children from top to bottom, each as wide as the column.
 pub fn column<S>(children: impl IntoIterator<Item = Node<S>>) -> Node<S> {
-    Node(Kind::Column(children.into_iter().collect()))
+    Node::new(Kind::Column(children.into_iter().collect()))
 }
 
 /// Children from leading to trailing, each as wide as its content.
 pub fn row<S>(children: impl IntoIterator<Item = Node<S>>) -> Node<S> {
-    Node(Kind::Row(children.into_iter().collect()))
-}
-
-/// Takes the free space of the surrounding stack.
-pub fn spacer<S>() -> Node<S> {
-    Node(Kind::Spacer)
+    Node::new(Kind::Row(children.into_iter().collect()))
 }
 
 /// A grouped surface holding its children from top to bottom.
 pub fn card<S>(children: impl IntoIterator<Item = Node<S>>) -> Node<S> {
-    Node(Kind::Card(children.into_iter().collect()))
+    Node::new(Kind::Card(children.into_iter().collect()))
+}
+
+/// A vertically scrolling column that takes the free space around it.
+pub fn scroll<S>(children: impl IntoIterator<Item = Node<S>>) -> Node<S> {
+    Node::new(Kind::Scroll(children.into_iter().collect()))
+}
+
+/// Takes the free space of the surrounding stack.
+pub fn spacer<S>() -> Node<S> {
+    Node::new(Kind::Spacer)
 }
 
 /// An on/off switch showing `on`; `set` receives the new state.
 pub fn toggle<S>(on: bool, set: impl Fn(&mut S, bool) + 'static) -> Node<S> {
-    Node(Kind::Toggle(on, Rc::new(move |state| set(state, !on))))
+    Node::new(Kind::Toggle(on, Rc::new(move |state| set(state, !on))))
 }
 
 /// A slider showing `value` within `range`; `set` receives new values.
@@ -82,11 +168,29 @@ pub fn slider<S>(
     range: RangeInclusive<f32>,
     set: impl Fn(&mut S, f32) + 'static,
 ) -> Node<S> {
-    Node(Kind::Slider {
+    Node::new(Kind::Slider {
         value,
         range,
         set: Rc::new(set),
     })
+}
+
+/// A single line of editable text showing `value`.
+pub fn text_field<S>(
+    placeholder: impl Into<String>,
+    value: impl Into<String>,
+    set: impl Fn(&mut S, String) + 'static,
+) -> Node<S> {
+    Node::new(Kind::TextField {
+        placeholder: placeholder.into(),
+        value: value.into(),
+        set: Rc::new(set),
+    })
+}
+
+/// A title with a back button. Pair it with [`View::can_go_back`].
+pub fn nav_bar<S>(title: impl Into<String>, back: impl Fn(&mut S) + 'static) -> Node<S> {
+    Node::new(Kind::NavBar(title.into(), Rc::new(back)))
 }
 
 /// A floating glass bar of destinations; `set` receives the tapped index.
@@ -105,5 +209,19 @@ pub fn tab_bar<S>(
             (label.into(), action)
         })
         .collect();
-    Node(Kind::Tabs { selected, items })
+    Node::new(Kind::Tabs { selected, items })
+}
+
+/// A modal panel that rises from the bottom while `open`. Keep it in the tree
+/// when closed so that it can animate. `dismiss` should set `open` to false.
+pub fn sheet<S>(
+    open: bool,
+    dismiss: impl Fn(&mut S) + 'static,
+    children: impl IntoIterator<Item = Node<S>>,
+) -> Node<S> {
+    Node::new(Kind::Sheet {
+        open,
+        dismiss: Rc::new(dismiss),
+        children: children.into_iter().collect(),
+    })
 }

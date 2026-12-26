@@ -24,6 +24,7 @@ API, good-looking defaults in an Apple HIG style, and tools that check output.
 | `nullui-render` | wgpu renderer for every `DrawCmd`, liquid glass | B |
 | `nullui-text` | `TextMeasure` and glyph rasterization with cosmic-text | B |
 | `nullui-platform` | winit event loop driving an `App`, Android then desktop | B |
+| `nullui` | what applications depend on: `run`, `preview`, `check` | A |
 
 The workspace takes every directory in `crates/`, so adding a crate needs no
 edit to the root manifest except a shared dependency line.
@@ -34,19 +35,20 @@ Changing `nullui-core` needs the project owner to agree: write the proposal in
 ## API
 
 State is a struct, `body` describes it, setters change it. See
-`crates/nullui-view/tests/controls.rs` for a complete screen.
+`crates/nullui/examples/starter.rs` for a complete application.
 
-Controls and their animations are matched between frames by paint order, so a
-control that appears above others can inherit their motion. Keys are planned.
+A node is identified between frames by its position and kind, or by `.key()`.
+Animation, scroll position and focus follow that identity.
 
-## Order of work
+## Status
 
-Finish the library first. Demo apps and Android packaging come afterwards.
+Done: text, buttons, links, cards, columns, rows, scrolling, toggle, slider,
+text field, navigation bar, tab bar, sheet, light and dark themes, keyboard
+focus, offscreen preview and design checks.
 
-## Later
-
-Navigation, sheet, list, text field, toggle, `nullui lint` (HIG checks),
-`nullui preview` (screenshots), agent skill and templates.
+Missing: Android packaging and device testing, soft keyboard and IME on
+Android, text cursor movement and selection, accessibility tree, images and
+icons, custom themes, reduced motion from the system, publishing to crates.io.
 
 ## Working rules
 

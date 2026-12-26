@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::ops::RangeInclusive;
 use std::time::Duration;
 
@@ -7,38 +8,30 @@ use nullui_core::{
 use nullui_motion::Spring;
 
 use crate::View;
-use crate::draw::{MARGIN, Painter, THUMB, shrink_by};
-use crate::node::{Action, SetValue};
+use crate::node::Action;
+use crate::paint::{MARGIN, MAX_WIDTH, Painter, THUMB};
+use crate::scroll::{Press, Scroll};
+use crate::target::{Control, Id, Target};
 use crate::theme::Theme;
 
-/// What a press on a target does.
-pub(crate) enum Control<S> {
-    Tap(Action<S>),
-    Slide {
-        value: f32,
-        range: RangeInclusive<f32>,
-        set: SetValue<S>,
-    },
-}
-
-/// A control as last drawn. Its index in paint order identifies it.
-pub(crate) struct Target<S> {
-    pub(crate) rect: Rect,
-    pub(crate) control: Control<S>,
-}
+/// Finger travel that turns a press into a scroll.
+const SLOP: f32 = 8.0;
 
 /// Runs a [`View`] as an application.
 pub struct Host<S> {
     state: S,
     targets: Vec<Target<S>>,
-    /// The pointer holding a button, and the button.
-    held: Option<(u64, usize)>,
-    /// The button drawn pressed; it keeps its spring while releasing.
-    pressed: usize,
-    focus: Option<usize>,
-    press: Spring,
-    /// Knob and tab indicator springs, in paint order.
-    motion: Vec<Spring>,
+    press: Option<Press>,
+    /// The control drawn pressed; it keeps the spring while releasing.
+    pressed: Id,
+    depth: Spring,
+    focus: Option<Id>,
+    /// Focus was moved by keyboard and should be scrolled into view.
+    reveal: bool,
+    springs: HashMap<Id, Spring>,
+    scrolls: HashMap<Id, Scroll>,
+    /// Dismisses the open sheet.
+    sheet: Option<Action<S>>,
 }
 
 impl<S: View> Host<S> {
@@ -47,11 +40,14 @@ impl<S: View> Host<S> {
         Self {
             state,
             targets: Vec::new(),
-            held: None,
+            press: None,
             pressed: 0,
+            depth: Spring::new(0.0, 0.25, 0.7),
             focus: None,
-            press: Spring::new(0.0, 0.25, 0.7),
-            motion: Vec::new(),
+            reveal: false,
+            springs: HashMap::new(),
+            scrolls: HashMap::new(),
+            sheet: None,
         }
     }
 
@@ -60,39 +56,62 @@ impl<S: View> Host<S> {
         &self.state
     }
 
-    fn hit(&self, position: Point) -> Option<usize> {
+    /// Returns the application state for changes from outside an action.
+    pub fn state_mut(&mut self) -> &mut S {
+        &mut self.state
+    }
+
+    /// Returns the areas that could be pressed in the last frame.
+    pub fn touch_targets(&self) -> impl Iterator<Item = Rect> {
         self.targets
             .iter()
-            .rposition(|target| target.rect.contains(position))
+            .filter(|target| target.focusable() && target.rect.size.height > 0.0)
+            .map(|target| target.frame)
     }
 
-    fn activate(&mut self, index: usize) {
-        if let Some(Target {
-            control: Control::Tap(action),
-            ..
-        }) = self.targets.get(index)
-        {
-            action.clone()(&mut self.state);
-            // Positions are stale until the next frame.
-            self.targets.clear();
+    fn hit(&self, position: Point) -> Option<&Target<S>> {
+        self.targets
+            .iter()
+            .rev()
+            .find(|target| target.rect.contains(position))
+    }
+
+    fn scroll_at(&self, position: Point) -> Option<Id> {
+        if self.sheet.is_some() {
+            return None;
         }
+        // The innermost, which is the smallest, wins.
+        let area = |scroll: &Scroll| scroll.viewport.size.width * scroll.viewport.size.height;
+        self.scrolls
+            .iter()
+            .filter(|(_, scroll)| scroll.viewport.contains(position))
+            .min_by(|a, b| area(a.1).total_cmp(&area(b.1)))
+            .map(|(id, _)| *id)
     }
 
-    /// Moves the slider at `index`, if it is one, to the value chosen by `pick`
-    /// from its rectangle, range and current value.
-    fn slide(
-        &mut self,
-        index: usize,
-        pick: impl FnOnce(Rect, &RangeInclusive<f32>, f32) -> f32,
-    ) -> bool {
-        let Some(Target {
-            rect,
-            control: Control::Slide { value, range, set },
-        }) = self.targets.get_mut(index)
-        else {
+    fn target(&mut self, id: Id) -> Option<&mut Target<S>> {
+        self.targets.iter_mut().find(|target| target.id == id)
+    }
+
+    fn activate(&mut self, id: Id) {
+        let action = match self.target(id).map(|target| &target.control) {
+            Some(Control::Tap(action) | Control::Scrim(action)) => action.clone(),
+            _ => return,
+        };
+        action(&mut self.state);
+        // Positions are stale until the next frame.
+        self.targets.clear();
+    }
+
+    /// Moves a slider to the value chosen from its frame, range and value.
+    fn slide(&mut self, id: Id, pick: impl FnOnce(Rect, &RangeInclusive<f32>, f32) -> f32) -> bool {
+        let Some(target) = self.targets.iter_mut().find(|target| target.id == id) else {
             return false;
         };
-        let new = pick(*rect, range, *value).clamp(*range.start(), *range.end());
+        let Control::Slide { value, range, set } = &mut target.control else {
+            return false;
+        };
+        let new = pick(target.frame, range, *value).clamp(*range.start(), *range.end());
         if new != *value {
             *value = new;
             set(&mut self.state, new);
@@ -100,90 +119,213 @@ impl<S: View> Host<S> {
         true
     }
 
-    fn slide_to(&mut self, index: usize, position: Point) -> bool {
-        self.slide(index, |rect, range, _| {
-            let travel = (rect.size.width - THUMB).max(1.0);
-            let fraction = (position.x - rect.origin.x - THUMB / 2.0) / travel;
+    fn slide_to(&mut self, id: Id, position: Point) -> bool {
+        self.slide(id, |frame, range, _| {
+            let travel = (frame.size.width - THUMB).max(1.0);
+            let fraction = (position.x - frame.origin.x - THUMB / 2.0) / travel;
             range.start() + fraction.clamp(0.0, 1.0) * (range.end() - range.start())
         })
+    }
+
+    /// Applies `edit` to the focused text field. Returns whether there is one.
+    fn edit(&mut self, edit: impl FnOnce(&mut String)) -> bool {
+        let Some(id) = self.focus else {
+            return false;
+        };
+        let Some(target) = self.targets.iter_mut().find(|target| target.id == id) else {
+            return false;
+        };
+        let Control::Field { value, set } = &mut target.control else {
+            return false;
+        };
+        edit(value);
+        set(&mut self.state, value.clone());
+        true
+    }
+
+    fn down(&mut self, pointer: u64, position: Point, time: Duration) -> bool {
+        let target = self.hit(position).map(|target| {
+            let field = matches!(target.control, Control::Field { .. });
+            (target.id, field)
+        });
+        let scroll = self.scroll_at(position);
+        self.scrolls.values_mut().for_each(|s| s.velocity = 0.0);
+        self.focus = target.and_then(|(id, field)| field.then_some(id));
+        if target.is_none() && scroll.is_none() {
+            return true;
+        }
+        self.press = Some(Press {
+            pointer,
+            target: target.map(|(id, _)| id),
+            scroll,
+            start_y: position.y,
+            last_y: position.y,
+            last_time: time,
+            scrolling: false,
+        });
+        if let Some((id, _)) = target {
+            self.pressed = id;
+            self.depth.set_target(1.0);
+            self.slide_to(id, position);
+        }
+        true
+    }
+
+    fn moved(&mut self, position: Point, time: Duration) -> bool {
+        let Some(mut press) = self.press.take() else {
+            return false;
+        };
+        if let Some(id) = press.target
+            && !press.scrolling
+            && self.slide_to(id, position)
+        {
+            self.press = Some(press);
+            return true;
+        }
+        if !press.scrolling && press.scroll.is_some() && (position.y - press.start_y).abs() > SLOP {
+            press.scrolling = true;
+            press.target = None;
+            self.depth.set_target(0.0);
+        }
+        if press.scrolling {
+            if let Some(scroll) = press.scroll.and_then(|id| self.scrolls.get_mut(&id)) {
+                let delta = press.last_y - position.y;
+                let dt = time.saturating_sub(press.last_time).as_secs_f32();
+                scroll.by(delta);
+                if dt > 0.0 {
+                    scroll.velocity = (delta / dt).clamp(-4000.0, 4000.0);
+                }
+            }
+        } else if press.target.is_some() {
+            let inside = self.hit(position).map(|target| target.id) == press.target;
+            self.depth.set_target(if inside { 1.0 } else { 0.0 });
+        }
+        press.last_y = position.y;
+        press.last_time = time;
+        self.press = Some(press);
+        true
+    }
+
+    fn up(&mut self, position: Point, cancelled: bool, time: Duration) -> bool {
+        let Some(press) = self.press.take() else {
+            return false;
+        };
+        self.depth.set_target(0.0);
+        // A finger that rested before lifting does not fling.
+        let rested = time.saturating_sub(press.last_time) > Duration::from_millis(100);
+        if let Some(scroll) = press.scroll.and_then(|id| self.scrolls.get_mut(&id))
+            && (cancelled || rested || !press.scrolling)
+        {
+            scroll.velocity = 0.0;
+        }
+        if !cancelled
+            && let Some(id) = press.target
+            && self.hit(position).map(|target| target.id) == Some(id)
+        {
+            self.activate(id);
+        }
+        true
+    }
+
+    fn move_focus(&mut self, backwards: bool) -> bool {
+        let order: Vec<Id> = self
+            .targets
+            .iter()
+            .filter(|target| target.focusable())
+            .map(|target| target.id)
+            .collect();
+        let count = order.len();
+        if count == 0 {
+            return false;
+        }
+        let current = self
+            .focus
+            .and_then(|id| order.iter().position(|other| *other == id));
+        let next = match current {
+            Some(index) if backwards => (index + count - 1) % count,
+            Some(index) => (index + 1) % count,
+            None if backwards => count - 1,
+            None => 0,
+        };
+        self.focus = Some(order[next]);
+        self.reveal = true;
+        true
+    }
+
+    fn back(&mut self) -> bool {
+        if let Some(dismiss) = self.sheet.take() {
+            dismiss(&mut self.state);
+        } else if self.state.can_go_back() {
+            self.state.go_back();
+        } else {
+            return false;
+        }
+        self.targets.clear();
+        true
+    }
+
+    fn pressed_key(&mut self, key: Key, shift: bool) -> bool {
+        match key {
+            Key::Tab => self.move_focus(shift),
+            Key::Escape => self.back(),
+            Key::Backspace => self.edit(|value| {
+                value.pop();
+            }),
+            Key::Left | Key::Right => self.focus.is_some_and(|id| {
+                self.slide(id, |_, range, value| {
+                    let step = (range.end() - range.start()) / 20.0;
+                    value + if key == Key::Left { -step } else { step }
+                })
+            }),
+            Key::Enter | Key::Space => {
+                let Some(id) = self.focus else {
+                    return false;
+                };
+                self.activate(id);
+                true
+            }
+            Key::Up | Key::Down => false,
+        }
     }
 }
 
 impl<S: View> App for Host<S> {
     fn event(&mut self, event: &Event) -> bool {
-        match *event {
+        match event {
             Event::Pointer {
                 id,
                 phase,
                 position,
-                ..
-            } => match phase {
-                PointerPhase::Down if self.held.is_none() => {
-                    let Some(index) = self.hit(position) else {
-                        return false;
-                    };
-                    self.held = Some((id, index));
-                    self.pressed = index;
-                    self.focus = None;
-                    self.press.set_target(1.0);
-                    self.slide_to(index, position);
-                    true
-                }
-                PointerPhase::Move if self.held.is_some_and(|held| held.0 == id) => {
-                    if self.slide_to(self.pressed, position) {
-                        return true;
+                time,
+            } => {
+                let held = self.press.as_ref().map(|press| press.pointer);
+                match phase {
+                    PointerPhase::Down if held.is_none() => self.down(*id, *position, *time),
+                    PointerPhase::Move if held == Some(*id) => self.moved(*position, *time),
+                    PointerPhase::Up | PointerPhase::Cancel if held == Some(*id) => {
+                        self.up(*position, *phase == PointerPhase::Cancel, *time)
                     }
-                    let inside = self.hit(position) == Some(self.pressed);
-                    self.press.set_target(if inside { 1.0 } else { 0.0 });
-                    true
+                    _ => false,
                 }
-                PointerPhase::Up | PointerPhase::Cancel
-                    if self.held.is_some_and(|held| held.0 == id) =>
-                {
-                    self.held = None;
-                    self.press.set_target(0.0);
-                    if phase == PointerPhase::Up && self.hit(position) == Some(self.pressed) {
-                        self.activate(self.pressed);
-                    }
-                    true
-                }
-                _ => false,
-            },
-            Event::Key {
-                key: Key::Tab,
-                shift,
-            } if !self.targets.is_empty() => {
-                let count = self.targets.len();
-                self.focus = Some(match self.focus {
-                    Some(index) if shift => (index + count - 1) % count,
-                    Some(index) => (index + 1) % count,
-                    None if shift => count - 1,
-                    None => 0,
-                });
+            }
+            Event::Scroll { position, delta } => {
+                let Some(scroll) = self
+                    .scroll_at(*position)
+                    .and_then(|id| self.scrolls.get_mut(&id))
+                else {
+                    return false;
+                };
+                scroll.by(-delta.y);
                 true
             }
-            Event::Key {
-                key: key @ (Key::Left | Key::Right),
-                ..
-            } => match self.focus {
-                Some(index) => self.slide(index, |_, range, value| {
-                    let step = (range.end() - range.start()) / 20.0;
-                    value + if key == Key::Left { -step } else { step }
-                }),
-                None => false,
-            },
-            Event::Key {
-                key: Key::Enter | Key::Space,
-                ..
-            } => match self.focus {
-                Some(index) => {
-                    self.activate(index);
-                    true
-                }
-                None => false,
-            },
-            _ => false,
+            Event::Key { key, shift } => self.pressed_key(*key, *shift),
+            Event::Text(typed) => self.edit(|value| value.push_str(typed)),
+            Event::Back => self.back(),
         }
+    }
+
+    fn can_go_back(&self) -> bool {
+        self.sheet.is_some() || self.state.can_go_back()
     }
 
     fn frame(
@@ -193,9 +335,18 @@ impl<S: View> App for Host<S> {
         elapsed: Duration,
         scene: &mut Scene,
     ) -> bool {
-        self.press.advance(elapsed);
+        self.depth.advance(elapsed);
         if environment.reduced_motion {
-            self.press.finish();
+            self.depth.finish();
+        }
+        let mut moving = false;
+        for scroll in self.scrolls.values_mut() {
+            if environment.reduced_motion {
+                scroll.velocity = 0.0;
+            }
+            if self.press.is_none() {
+                moving |= scroll.advance(elapsed);
+            }
         }
         let theme = Theme::new(environment.dark);
         let screen = Rect {
@@ -207,7 +358,14 @@ impl<S: View> App for Host<S> {
             radius: 0.0,
             color: theme.background,
         });
-        let content = shrink_by(screen.inset(environment.safe_area), MARGIN);
+        let safe = screen.inset(environment.safe_area);
+        let width = (safe.size.width - MARGIN * 2.0).clamp(0.0, MAX_WIDTH);
+        let content = Rect::new(
+            safe.origin.x + (safe.size.width - width) / 2.0,
+            safe.origin.y + MARGIN,
+            width,
+            (safe.size.height - MARGIN * 2.0).max(0.0),
+        );
         self.targets.clear();
         let root = self.state.body();
         let mut painter = Painter {
@@ -215,16 +373,30 @@ impl<S: View> App for Host<S> {
             text,
             scene,
             targets: &mut self.targets,
-            motion: &mut self.motion,
-            slot: 0,
-            moving: false,
+            springs: &mut self.springs,
+            scrolls: &mut self.scrolls,
+            seen: Vec::new(),
+            clip: screen,
+            inert: false,
+            moving,
             elapsed,
             reduced_motion: environment.reduced_motion,
             focus: self.focus,
-            pressed: (self.pressed, self.press.value()),
+            reveal: self.reveal,
+            pressed: (self.pressed, self.depth.value()),
+            overlays: Vec::new(),
         };
-        painter.draw(root, content);
-        let moving = painter.moving;
-        moving || !self.press.is_settled()
+        painter.draw(root, 0, 0, content);
+        let sheet = painter.overlays(screen, safe);
+        let Painter {
+            seen, mut moving, ..
+        } = painter;
+        self.sheet = sheet;
+        self.reveal = false;
+        // Forget what left the tree.
+        self.springs.retain(|id, _| seen.contains(id));
+        self.scrolls.retain(|id, _| seen.contains(id));
+        moving |= !self.depth.is_settled();
+        moving
     }
 }

@@ -907,6 +907,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "nullui"
+version = "0.0.1"
+dependencies = [
+ "nullui-core",
+ "nullui-platform",
+ "nullui-render",
+ "nullui-text",
+ "nullui-view",
+ "pollster",
+ "wgpu",
+]
+
+[[package]]
 name = "nullui-core"
 version = "0.0.1"
 

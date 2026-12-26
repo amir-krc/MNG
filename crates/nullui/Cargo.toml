@@ -1,0 +1,18 @@
+[package]
+name = "nullui"
+description = "A declarative Rust UI framework with HIG-style defaults and liquid glass"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+nullui-core.workspace = true
+nullui-platform = { path = "../nullui-platform" }
+nullui-render.workspace = true
+nullui-text.workspace = true
+nullui-view = { path = "../nullui-view" }
+pollster.workspace = true
+wgpu.workspace = true
