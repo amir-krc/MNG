@@ -94,25 +94,54 @@ impl<S> Painter<'_, S> {
     }
 
     fn glass(&mut self, rect: Rect, radius: f32) {
-        self.scene.commands.push(DrawCmd::Glass {
-            rect,
-            radius,
-            blur: 20.0,
-            refraction: 0.5,
-            tint: self.theme.surface.alpha(0.55),
-        });
+        let tint = self.theme.surface.alpha(0.32);
+        self.pane(rect, radius, tint);
     }
 
-    fn knob(&mut self, rect: Rect) {
-        let radius = rect.size.height / 2.0;
+    /// A floating pane of glass with its shadow.
+    fn pane(&mut self, rect: Rect, radius: f32, tint: Color) {
         self.scene.commands.push(DrawCmd::Shadow {
             rect,
             radius,
+            blur: 24.0,
+            offset: Point { x: 0.0, y: 8.0 },
+            color: Color::hex(0).alpha(0.22),
+        });
+        self.lens(rect, radius, 7.0, tint);
+    }
+
+    fn lens(&mut self, rect: Rect, radius: f32, blur: f32, tint: Color) {
+        self.scene.commands.push(DrawCmd::Glass {
+            rect,
+            radius,
+            blur,
+            refraction: 1.0,
+            tint,
+        });
+    }
+
+    /// The thumb of a slider or switch. Held, it swells into a drop of glass.
+    fn knob(&mut self, id: Id, rect: Rect) {
+        let radius = rect.size.height / 2.0;
+        let held = if self.pressed.0 == id {
+            self.pressed.1.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let shape = grow(rect, held * rect.size.height * 0.2);
+        let radius_now = shape.size.height / 2.0;
+        self.scene.commands.push(DrawCmd::Shadow {
+            rect: shape,
+            radius: radius_now,
             blur: 8.0,
             offset: Point { x: 0.0, y: 2.0 },
             color: Color::hex(0).alpha(0.2),
         });
-        self.fill(rect, radius, WHITE);
+        if held > 0.01 {
+            self.lens(shape, radius_now, 1.0, WHITE.alpha(1.0 - held * 0.92));
+        } else {
+            self.fill(rect, radius, WHITE);
+        }
     }
 
     /// Registers a control and draws its focus ring.
@@ -150,12 +179,12 @@ impl<S> Painter<'_, S> {
         spring.value()
     }
 
-    /// Returns `rect` shrunk a little while `id` is pressed.
+    /// Returns `rect` swollen a little while `id` is pressed.
     fn squeezed(&self, id: Id, rect: Rect) -> Rect {
         if self.pressed.0 != id {
             return rect;
         }
-        let amount = self.pressed.1 * 0.02;
+        let amount = -self.pressed.1 * 0.025;
         let (x, y) = (rect.size.width * amount, rect.size.height * amount);
         Rect::new(
             rect.origin.x + x,
@@ -232,12 +261,15 @@ impl<S> Painter<'_, S> {
                 let filled = Rect::new(track.origin.x, track.origin.y, center, 6.0);
                 let accent = self.theme.accent;
                 self.fill(filled, 3.0, accent);
-                self.knob(Rect::new(
-                    rect.origin.x + center - THUMB / 2.0,
-                    middle - THUMB / 2.0,
-                    THUMB,
-                    THUMB,
-                ));
+                self.knob(
+                    id,
+                    Rect::new(
+                        rect.origin.x + center - THUMB / 2.0,
+                        middle - THUMB / 2.0,
+                        THUMB,
+                        THUMB,
+                    ),
+                );
             }
             Kind::TextField {
                 placeholder,
@@ -277,13 +309,15 @@ impl<S> Painter<'_, S> {
     }
 
     fn button(&mut self, id: Id, label: String, prominent: bool, action: Action<S>, rect: Rect) {
-        self.target(id, rect, 14.0, Control::Tap(action));
-        let (fill, text) = if prominent {
-            (self.theme.accent, WHITE)
+        let radius = rect.size.height / 2.0;
+        self.target(id, rect, radius, Control::Tap(action));
+        let (tint, text) = if prominent {
+            (self.theme.accent.alpha(0.9), WHITE)
         } else {
             (self.theme.track, self.theme.tint)
         };
-        self.fill(self.squeezed(id, rect), 14.0, fill);
+        let shape = self.squeezed(id, rect);
+        self.pane(shape, shape.size.height / 2.0, tint);
         self.centered(rect, label, HEADLINE, text);
     }
 
@@ -343,12 +377,15 @@ impl<S> Painter<'_, S> {
         self.fill(track, TOGGLE.height / 2.0, color);
         let knob = TOGGLE.height - 4.0;
         let travel = TOGGLE.width - knob - 4.0;
-        self.knob(Rect::new(
-            track.origin.x + 2.0 + travel * position,
-            track.origin.y + 2.0,
-            knob,
-            knob,
-        ));
+        self.knob(
+            id,
+            Rect::new(
+                track.origin.x + 2.0 + travel * position,
+                track.origin.y + 2.0,
+                knob,
+                knob,
+            ),
+        );
     }
 
     fn tabs(&mut self, id: Id, selected: usize, items: Vec<(String, Action<S>)>, rect: Rect) {
@@ -368,8 +405,17 @@ impl<S> Painter<'_, S> {
                 inner.size.height,
             )
         };
-        let track = self.theme.track;
-        self.fill(cell(position), inner.size.height / 2.0, track);
+        // The selection is a drop of glass that stretches as it travels.
+        let travel = (goal - position).abs().min(1.0);
+        let drop = cell(position);
+        let drop = Rect::new(
+            drop.origin.x - width * travel * 0.2,
+            drop.origin.y + drop.size.height * travel * 0.08,
+            drop.size.width * (1.0 + travel * 0.4),
+            drop.size.height * (1.0 - travel * 0.16),
+        );
+        let tint = self.theme.label.alpha(0.14);
+        self.lens(drop, drop.size.height / 2.0, 1.0, tint);
         for (index, (name, action)) in items.into_iter().enumerate() {
             let area = cell(index as f32);
             let item = identify_item(id, index);

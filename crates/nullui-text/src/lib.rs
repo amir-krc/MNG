@@ -9,6 +9,16 @@ use cosmic_text::{
 };
 use nullui_core::{Color, Size, TextMeasure, TextStyle};
 
+/// The family used for text in Arabic script, so that Persian looks the same
+/// everywhere instead of falling back to whatever the system has.
+const PERSIAN: &str = "Vazirmatn";
+
+const PERSIAN_FACES: [&[u8]; 3] = [
+    include_bytes!("../fonts/Vazirmatn-Regular.ttf"),
+    include_bytes!("../fonts/Vazirmatn-SemiBold.ttf"),
+    include_bytes!("../fonts/Vazirmatn-Bold.ttf"),
+];
+
 /// Extra width given when drawing, so rounding cannot wrap a measured line.
 const SLACK: f32 = 0.5;
 
@@ -43,12 +53,28 @@ impl TextEngine {
     /// Loads the fonts installed on the system.
     #[must_use]
     pub fn new() -> Self {
-        #[cfg_attr(not(target_os = "android"), expect(unused_mut))]
         let mut fonts = FontSystem::new();
         #[cfg(target_os = "android")]
         {
             fonts.db_mut().load_fonts_dir("/system/fonts");
             fonts.db_mut().set_sans_serif_family("Roboto");
+        }
+        for face in PERSIAN_FACES {
+            fonts.db_mut().load_font_data(face.to_vec());
+        }
+        // Calligraphic faces are unreadable as interface text.
+        let calligraphic: Vec<_> = fonts
+            .db()
+            .faces()
+            .filter(|face| {
+                face.families
+                    .iter()
+                    .any(|(name, _)| name.contains("Nastaliq"))
+            })
+            .map(|face| face.id)
+            .collect();
+        for id in calligraphic {
+            fonts.db_mut().remove_face(id);
         }
         Self {
             fonts,
@@ -68,7 +94,13 @@ impl TextEngine {
         let width = max_width.is_finite().then(|| max_width.max(0.0) + SLACK);
         buffer.set_size(width, None);
         let attrs = Attrs::new()
-            .family(Family::SansSerif)
+            .family(
+                if text.chars().any(|c| matches!(c, '\u{0600}'..='\u{06ff}')) {
+                    Family::Name(PERSIAN)
+                } else {
+                    Family::SansSerif
+                },
+            )
             .weight(Weight(style.weight));
         buffer.set_text(text, &attrs, Shaping::Advanced, None);
         buffer.shape_until_scroll(&mut self.fonts, false);

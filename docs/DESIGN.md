@@ -34,6 +34,9 @@ edit to the root manifest except a shared dependency line.
 Changing `nullui-core` needs the project owner to agree: write the proposal in
 `docs/proposals/` and keep working.
 
+Persian and Arabic text uses Vazirmatn, bundled in `nullui-text` under the SIL
+Open Font License (`crates/nullui-text/fonts/OFL.txt`).
+
 ## API
 
 State is a struct, `body` describes it, setters change it. See

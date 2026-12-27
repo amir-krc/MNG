@@ -128,10 +128,7 @@ fn the_keyboard_is_wanted_only_while_a_field_is_edited() {
 fn an_app_can_choose_its_accent() {
     let (mut host, _) = form("");
     let accent = Color::hex(0x8a_2be2);
-    assert!(
-        frame(&mut host)
-            .commands
-            .iter()
-            .any(|command| matches!(command, DrawCmd::Fill { color, .. } if *color == accent))
-    );
+    assert!(frame(&mut host).commands.iter().any(
+        |command| matches!(command, DrawCmd::Glass { tint, .. } if *tint == accent.alpha(0.9))
+    ));
 }

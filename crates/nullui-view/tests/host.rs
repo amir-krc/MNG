@@ -71,7 +71,7 @@ fn button_sits_at_the_bottom_inside_the_safe_area() {
         scene
             .commands
             .iter()
-            .any(|cmd| matches!(cmd, DrawCmd::Fill { rect, .. } if *rect == button))
+            .any(|cmd| matches!(cmd, DrawCmd::Glass { rect, .. } if *rect == button))
     );
 }
 

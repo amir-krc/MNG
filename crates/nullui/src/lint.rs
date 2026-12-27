@@ -138,7 +138,15 @@ fn inspect(scene: &Scene, environment: &Environment, report: &mut impl FnMut(Rul
                     );
                 }
             }
-            DrawCmd::Shadow { .. } | DrawCmd::Glass { .. } | DrawCmd::Image { .. } => {}
+            // A prominent button is glass tinted with the accent.
+            DrawCmd::Glass { rect, tint, .. } => {
+                if (tint.r, tint.g, tint.b) == (accent.r, accent.g, accent.b)
+                    && rect.size.height > 40.0
+                {
+                    prominent += 1;
+                }
+            }
+            DrawCmd::Shadow { .. } | DrawCmd::Image { .. } => {}
         }
     }
     if prominent > 1 {
