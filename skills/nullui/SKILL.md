@@ -27,6 +27,7 @@ nullui = { git = "https://github.com/amir-krc/MNG" }
 | Actions | `button` (one per screen), `secondary_button`, `link` (list row) |
 | Layout | `column`, `row`, `card`, `scroll`, `spacer` |
 | Input | `toggle`, `slider`, `text_field` |
+| Glass and pictures | `glass`, `thumbnail`, `View::background` |
 | Navigation | `tab_bar`, `nav_bar` with `View::can_go_back` and `go_back` |
 | Modal | `sheet(open, dismiss, children)` |
 
@@ -71,7 +72,19 @@ Override `View::theme` to set an accent:
 `Theme { accent: Color::hex(0x8a_2be2), ..Theme::new(dark) }`.
 Set `tint` too, and run `check` for contrast.
 
+## Pictures and sound
+
+`nullui::jpeg(bytes)` decodes a baseline (not progressive) JPEG. Decode once and
+keep the `Arc<Bitmap>`. When something changes without input, such as audio
+position, call `nullui::redraw()`. There is no audio API; see `nullui-demo` for
+playback through Android's `MediaPlayer`.
+
+## Android
+
+Use `dev.nullui.NullUiActivity` (or a subclass) as the activity, as `android/`
+does, or typing only works for Latin keys.
+
 ## Limits
 
-Android is not yet verified on a device, Persian cannot be typed there yet (it
-displays correctly), text cannot be selected, and there are no images or icons.
+Text cannot be selected, rows do not mirror for right-to-left languages, and
+there are no icons.

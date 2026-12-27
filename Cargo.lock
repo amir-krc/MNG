@@ -911,6 +911,7 @@ name = "nullui"
 version = "0.0.1"
 dependencies = [
  "nullui-core",
+ "nullui-image",
  "nullui-platform",
  "nullui-render",
  "nullui-text",
@@ -928,6 +929,13 @@ name = "nullui-demo"
 version = "0.0.1"
 dependencies = [
  "nullui",
+]
+
+[[package]]
+name = "nullui-image"
+version = "0.0.1"
+dependencies = [
+ "nullui-core",
 ]
 
 [[package]]

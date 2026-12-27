@@ -138,7 +138,7 @@ fn inspect(scene: &Scene, environment: &Environment, report: &mut impl FnMut(Rul
                     );
                 }
             }
-            DrawCmd::Shadow { .. } | DrawCmd::Glass { .. } => {}
+            DrawCmd::Shadow { .. } | DrawCmd::Glass { .. } | DrawCmd::Image { .. } => {}
         }
     }
     if prominent > 1 {

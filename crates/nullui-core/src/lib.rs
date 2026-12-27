@@ -9,4 +9,4 @@ mod paint;
 
 pub use app::{App, Environment, Event, Key, PointerPhase};
 pub use geometry::{Insets, Point, Rect, Size};
-pub use paint::{Color, DrawCmd, Scene, TextMeasure, TextStyle};
+pub use paint::{Bitmap, Color, DrawCmd, Scene, TextMeasure, TextStyle};

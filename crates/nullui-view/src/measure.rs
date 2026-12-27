@@ -9,6 +9,10 @@ pub(crate) const CARD_PADDING: f32 = 16.0;
 pub(crate) const CONTROL_HEIGHT: f32 = 44.0;
 pub(crate) const ROW_HEIGHT: f32 = 52.0;
 pub(crate) const TAB_HEIGHT: f32 = 62.0;
+pub(crate) const THUMBNAIL: Size = Size {
+    width: 70.0,
+    height: 108.0,
+};
 pub(crate) const TOGGLE: Size = Size {
     width: 51.0,
     height: 31.0,
@@ -34,12 +38,13 @@ pub(crate) fn measure<S>(node: &Node<S>, width: f32, text: &mut dyn TextMeasure)
         }
         Kind::Column(children) => Some(stack(children, true, width, text)),
         Kind::Row(children) => Some(stack(children, false, width, text)),
-        Kind::Card(children) => {
+        Kind::Card(children) | Kind::Glass(children) => {
             let padding = CARD_PADDING * 2.0;
             let inner = stack(children, true, (width - padding).max(0.0), text);
             size(width, inner.height + padding)
         }
         Kind::Link { .. } => size(width, ROW_HEIGHT),
+        Kind::Thumbnail { .. } => size(THUMBNAIL.width, THUMBNAIL.height),
         Kind::Toggle(..) => size(TOGGLE.width, CONTROL_HEIGHT),
         Kind::Slider { .. } | Kind::TextField { .. } | Kind::NavBar(..) => {
             size(width, CONTROL_HEIGHT)

@@ -1,0 +1,12 @@
+[package]
+name = "nullui-image"
+description = "NullUI's own baseline JPEG decoder"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+nullui-core.workspace = true

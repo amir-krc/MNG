@@ -1,6 +1,10 @@
 use std::ops::RangeInclusive;
 use std::rc::Rc;
 
+use std::sync::Arc;
+
+use nullui_core::Bitmap;
+
 use crate::Theme;
 
 /// Application state that can describe its own screen.
@@ -15,6 +19,11 @@ pub trait View: Sized + 'static {
 
     /// Leaves the current screen, for the system back gesture and Escape.
     fn go_back(&mut self) {}
+
+    /// Returns a picture to show behind the screen.
+    fn background(&self) -> Option<Arc<Bitmap>> {
+        None
+    }
 
     /// Returns the colors, for an app with its own accent.
     fn theme(&self, dark: bool) -> Theme {
@@ -48,6 +57,12 @@ pub(crate) enum Kind<S> {
     Column(Vec<Node<S>>),
     Row(Vec<Node<S>>),
     Card(Vec<Node<S>>),
+    Glass(Vec<Node<S>>),
+    Thumbnail {
+        image: Arc<Bitmap>,
+        selected: bool,
+        action: Action<S>,
+    },
     Scroll(Vec<Node<S>>),
     Spacer,
     Toggle(bool, Action<S>),
@@ -152,6 +167,24 @@ pub fn row<S>(children: impl IntoIterator<Item = Node<S>>) -> Node<S> {
 /// A grouped surface holding its children from top to bottom.
 pub fn card<S>(children: impl IntoIterator<Item = Node<S>>) -> Node<S> {
     Node::new(Kind::Card(children.into_iter().collect()))
+}
+
+/// A pane of liquid glass holding its children from top to bottom.
+pub fn glass<S>(children: impl IntoIterator<Item = Node<S>>) -> Node<S> {
+    Node::new(Kind::Glass(children.into_iter().collect()))
+}
+
+/// A small picture to choose from, ringed when `selected`.
+pub fn thumbnail<S>(
+    image: Arc<Bitmap>,
+    selected: bool,
+    action: impl Fn(&mut S) + 'static,
+) -> Node<S> {
+    Node::new(Kind::Thumbnail {
+        image,
+        selected,
+        action: Rc::new(action),
+    })
 }
 
 /// A vertically scrolling column that takes the free space around it.

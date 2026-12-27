@@ -1,13 +1,13 @@
 [package]
 name = "nullui-demo"
-description = "The starter app packaged for Android"
+description = "A liquid glass music player built with NullUI"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish = false
 
 [lib]
-crate-type = ["cdylib"]
+crate-type = ["cdylib", "rlib"]
 
 [lints]
 workspace = true

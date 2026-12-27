@@ -28,10 +28,11 @@ mod png;
 mod preview;
 
 pub use lint::{Issue, Rule, check, lint};
-pub use nullui_core::{App, Color, Environment, Insets, Size};
+pub use nullui_core::{App, Bitmap, Color, Environment, Insets, Size};
+pub use nullui_image::jpeg;
 #[cfg(target_os = "android")]
 pub use nullui_platform::AndroidApp;
-pub use nullui_platform::Error;
+pub use nullui_platform::{Error, redraw};
 pub use nullui_view::*;
 pub use preview::{preview, previews};
 

@@ -390,6 +390,19 @@ impl<S: View> App for Host<S> {
             radius: 0.0,
             color: theme.background,
         });
+        if let Some(image) = self.state.background() {
+            scene.commands.push(DrawCmd::Image {
+                rect: screen,
+                radius: 0.0,
+                image,
+            });
+            // Keeps text readable over bright parts of the picture.
+            scene.commands.push(DrawCmd::Fill {
+                rect: screen,
+                radius: 0.0,
+                color: theme.background.alpha(0.4),
+            });
+        }
         let safe = screen.inset(environment.safe_area);
         let width = (safe.size.width - MARGIN * 2.0).clamp(0.0, MAX_WIDTH);
         let content = Rect::new(

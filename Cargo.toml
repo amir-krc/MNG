@@ -9,6 +9,7 @@ rust-version = "1.89"
 
 [workspace.dependencies]
 nullui-core = { path = "crates/nullui-core" }
+nullui-image = { path = "crates/nullui-image" }
 nullui-text = { path = "crates/nullui-text" }
 nullui-render = { path = "crates/nullui-render" }
 bytemuck = { version = "1.25", features = ["derive"] }

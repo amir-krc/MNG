@@ -28,7 +28,7 @@ cargo run -p nullui --example starter             # open the window
 cargo run -p nullui --example starter -- preview  # design checks and screenshots
 ```
 
-Early development: desktop works. CI builds a demo APK for Android (the
+Early development: desktop works. CI builds a glass music player APK for Android (the
 `nullui-demo-apk` artifact), not yet verified on a device.
 See [docs/DESIGN.md](docs/DESIGN.md) for what is done and missing, and
 [AGENTS.md](AGENTS.md) for coding agents.

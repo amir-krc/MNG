@@ -1,8 +1,10 @@
 //! Turning a [`Scene`] into instances, clips and an ordered list of draws.
 //! Pure data, so it is testable without a GPU.
 
+use std::sync::Arc;
+
 use bytemuck::{Pod, Zeroable};
-use nullui_core::{Color, DrawCmd, Rect, Scene, TextStyle};
+use nullui_core::{Bitmap, Color, DrawCmd, Rect, Scene, TextStyle};
 
 /// Most clips one frame can use; later ones reuse their parent.
 pub const MAX_CLIPS: usize = 64;
@@ -28,6 +30,13 @@ pub enum Step {
     Shapes(std::ops::Range<u32>),
     /// One pane of glass; everything before it must already be drawn.
     Glass(u32),
+    /// A picture.
+    Image {
+        /// Its quad.
+        instance: u32,
+        /// The pixels.
+        image: Arc<Bitmap>,
+    },
     /// A run of text, still in points, to rasterize.
     Text {
         /// Where its quad goes once the bitmap is known.
@@ -99,6 +108,22 @@ pub fn plan(scene: &Scene, scale: f32) -> Plan {
                 color: rgba(*color),
                 extra: [clip as f32, offset.x * scale, offset.y * scale, 0.0],
             }),
+            DrawCmd::Image {
+                rect,
+                radius,
+                image,
+            } => {
+                plan.instances.push(Instance {
+                    rect: px(*rect),
+                    params: [radius * scale, 0.0, 0.0, 3.0],
+                    color: [1.0; 4],
+                    extra,
+                });
+                plan.steps.push(Step::Image {
+                    instance: index,
+                    image: image.clone(),
+                });
+            }
             DrawCmd::Glass {
                 rect,
                 radius,

@@ -125,11 +125,6 @@ impl View for Player {
     }
 }
 
-/// The application as it starts. The Android demo uses it too.
-pub fn start() -> impl View {
-    player()
-}
-
 fn player() -> Player {
     Player {
         volume: 40.0,

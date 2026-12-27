@@ -31,11 +31,13 @@ pub struct Renderer {
     present_layout: wgpu::BindGroupLayout,
     globals_layout: wgpu::BindGroupLayout,
     sampled_layout: wgpu::BindGroupLayout,
-    linear: wgpu::Sampler,
+    pub(crate) linear: wgpu::Sampler,
     nearest: wgpu::Sampler,
     blur: Blur,
     canvas: Option<wgpu::Texture>,
     cache: HashMap<TextKey, Glyphs>,
+    pub(crate) images: crate::images::Images,
+    image: wgpu::RenderPipeline,
     srgb: bool,
 }
 
@@ -53,6 +55,7 @@ impl Renderer {
         let shape = module("shape", [common, include_str!("shape.wgsl")].concat());
         let text = module("text", [common, include_str!("text.wgsl")].concat());
         let glass = module("glass", [common, include_str!("glass.wgsl")].concat());
+        let image = module("image", [common, include_str!("image.wgsl")].concat());
         let filter = module("filter", include_str!("filter.wgsl").into());
         let globals_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: None,
@@ -98,6 +101,7 @@ impl Renderer {
             shapes: quads(&shape, "shape", &plain),
             text: quads(&text, "text", &sampled),
             glass: quads(&glass, "glass", &sampled),
+            image: quads(&image, "image", &sampled),
             present,
             present_layout,
             globals_layout,
@@ -107,6 +111,7 @@ impl Renderer {
             blur: Blur::new(device, &filter),
             canvas: None,
             cache: HashMap::new(),
+            images: Default::default(),
             srgb: format.remove_srgb_suffix() != format,
         }
     }
@@ -136,6 +141,7 @@ impl Renderer {
         };
         let mut plan = plan(scene, scale);
         let texts = self.prepare_text(device, queue, text, &mut plan, scale);
+        let pictures = self.prepare_images(device, queue, &plan);
         let globals = self.globals(device, &plan, [width as f32, height as f32], scale);
         let instances = (!plan.instances.is_empty()).then(|| {
             device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -190,6 +196,13 @@ impl Renderer {
                     Step::Text { instance, .. } => {
                         if let Some(group) = texts.get(instance) {
                             pass.set_pipeline(&self.text);
+                            pass.set_bind_group(1, group, &[]);
+                            pass.draw(0..4, *instance..*instance + 1);
+                        }
+                    }
+                    Step::Image { instance, .. } => {
+                        if let Some(group) = pictures.get(instance) {
+                            pass.set_pipeline(&self.image);
                             pass.set_bind_group(1, group, &[]);
                             pass.draw(0..4, *instance..*instance + 1);
                         }
@@ -305,7 +318,7 @@ impl Renderer {
         }
     }
 
-    fn sampled(
+    pub(crate) fn sampled(
         &self,
         device: &wgpu::Device,
         view: &wgpu::TextureView,

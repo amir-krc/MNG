@@ -5,6 +5,7 @@
 
 mod blur;
 mod gpu;
+mod images;
 mod plan;
 mod renderer;
 

@@ -18,6 +18,7 @@ API, good-looking defaults in an Apple HIG style, and tools that check output.
 | Crate | Content | Owner |
 |---|---|---|
 | `nullui-core` | the contract: geometry, `DrawCmd`, `Event`, `App` | shared, frozen |
+| `nullui-image` | our own baseline JPEG decoder | A |
 | `nullui-view` | declarative views, state, built-in controls, theme, hit testing, focus | A |
 | `nullui-layout` | parent proposes a size, child answers | A |
 | `nullui-motion` | springs and transitions | A |
@@ -25,7 +26,7 @@ API, good-looking defaults in an Apple HIG style, and tools that check output.
 | `nullui-text` | `TextMeasure` and glyph rasterization with cosmic-text | B |
 | `nullui-platform` | winit event loop driving an `App`, Android then desktop | B |
 | `nullui` | what applications depend on: `run`, `preview`, `check` | A |
-| `nullui-demo` | the starter as an Android library; `android/` packages it | A |
+| `nullui-demo` | a glass music player; `android/` packages it | A |
 
 The workspace takes every directory in `crates/`, so adding a crate needs no
 edit to the root manifest except a shared dependency line.
@@ -41,17 +42,23 @@ State is a struct, `body` describes it, setters change it. See
 A node is identified between frames by its position and kind, or by `.key()`.
 Animation, scroll position and focus follow that identity.
 
+Android apps use the activity in `android/app/src/main/java/dev/nullui/`, or a
+subclass of it. It is the one piece that is not Rust, because Android delivers
+typed text only to a Java view.
+
 ## Status
 
 Done: text, buttons, links, cards, columns, rows, scrolling, toggle, slider,
 text field with a cursor, navigation bar, tab bar, sheet, light and dark themes,
 custom colors with `View::theme`, keyboard focus, offscreen preview and design
-checks, Android demo APK (built by CI) with the soft keyboard.
+checks, pictures (baseline JPEG), glass panes, wallpapers, `redraw` from other
+threads, an Android demo APK (built by CI) and Android text input in any
+language through `NullUiActivity`.
 
-Missing: testing on an Android device, input methods on Android (typing comes
-from the key character map, so Persian input does not work there yet), keeping
+Missing: testing Android text input on more keyboards, an audio API (the demo
+uses its own Java media player), progressive JPEG and PNG, keeping
 a field above the soft keyboard, text selection and clipboard, accessibility
-tree, images and icons, reduced motion from the system, publishing to crates.io.
+tree, icons, right-to-left layout of rows, reduced motion from the system, publishing to crates.io.
 
 ## Working rules
 

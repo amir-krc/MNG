@@ -1,4 +1,5 @@
 use crate::{Point, Rect, Size};
+use std::sync::Arc;
 
 /// A straight-alpha sRGB color with channels from 0 to 1.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -50,6 +51,17 @@ pub trait TextMeasure {
     fn measure(&mut self, text: &str, style: TextStyle, max_width: f32) -> Size;
 }
 
+/// Decoded pixels of a picture.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Bitmap {
+    /// Width in pixels.
+    pub width: u32,
+    /// Height in pixels.
+    pub height: u32,
+    /// Straight-alpha sRGB, four bytes per pixel, row by row.
+    pub pixels: Vec<u8>,
+}
+
 /// One thing to draw. Later commands draw over earlier ones.
 #[derive(Clone, Debug, PartialEq)]
 pub enum DrawCmd {
@@ -74,6 +86,15 @@ pub enum DrawCmd {
         offset: Point,
         /// Shadow color.
         color: Color,
+    },
+    /// A picture filling a rounded rectangle, cropped to keep its shape.
+    Image {
+        /// Bounds.
+        rect: Rect,
+        /// Corner radius.
+        radius: f32,
+        /// The pixels, shared between frames.
+        image: Arc<Bitmap>,
     },
     /// Liquid glass showing everything drawn before it.
     Glass {

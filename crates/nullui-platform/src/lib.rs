@@ -2,19 +2,21 @@
 //!
 //! The loop sleeps until input arrives or the app asks for another frame.
 
+#[cfg(target_os = "android")]
+mod android;
 mod input;
 mod surface;
 
 pub use input::{elapsed, key, typed};
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
 
 use nullui_core::{App, Environment, Event, Insets, Point, PointerPhase, Scene, Size, TextMeasure};
 use nullui_text::TextEngine;
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, Ime, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent};
-use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
 use winit::keyboard::{Key as Logical, ModifiersState, NamedKey};
 use winit::window::{Theme, Window, WindowId};
 
@@ -23,6 +25,19 @@ pub use winit::platform::android::activity::AndroidApp;
 
 /// Points scrolled by one wheel notch.
 const LINE: f32 = 40.0;
+
+/// Wakes the running loop from other threads.
+static WAKE: Mutex<Option<EventLoopProxy<()>>> = Mutex::new(None);
+
+/// Asks for a new frame from any thread, after something the app shows has
+/// changed without input, such as the position of playing audio.
+pub fn redraw() {
+    let wake = WAKE.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(proxy) = wake.as_ref() {
+        // Fails only once the loop has ended.
+        let _ = proxy.send_event(());
+    }
+}
 
 /// Why the window could not run.
 pub type Error = Box<dyn std::error::Error>;
@@ -89,6 +104,7 @@ impl Host {
 /// Runs the event loop.
 fn drive(events: EventLoop<()>, title: &str, app: impl App, host: Host) -> Result<(), Error> {
     events.set_control_flow(ControlFlow::Wait);
+    *WAKE.lock().unwrap_or_else(PoisonError::into_inner) = Some(events.create_proxy());
     let mut runner = Runner {
         app,
         host,
@@ -160,6 +176,12 @@ impl<A: App> Runner<A> {
     fn sync_keyboard(&mut self, again: bool) {
         let wanted = self.app.wants_keyboard();
         if wanted == self.keyboard && !(again && wanted) {
+            return;
+        }
+        // NullUiActivity has its own text input, which takes every language.
+        #[cfg(target_os = "android")]
+        if android::keyboard(wanted) {
+            self.keyboard = wanted;
             return;
         }
         if let Some(window) = &self.window {
@@ -243,6 +265,14 @@ impl<A: App> ApplicationHandler for Runner<A> {
         self.keyboard = self.app.wants_keyboard();
         window.request_redraw();
         self.window = Some(window);
+    }
+
+    fn user_event(&mut self, _: &ActiveEventLoop, (): ()) {
+        #[cfg(target_os = "android")]
+        for event in android::typed_events() {
+            self.send(event);
+        }
+        self.redraw();
     }
 
     fn suspended(&mut self, _: &ActiveEventLoop) {

@@ -192,6 +192,27 @@ impl<S> Painter<'_, S> {
                 self.fill(rect, 16.0, color);
                 self.column(children, id, grow(rect, -CARD_PADDING));
             }
+            Kind::Glass(children) => {
+                self.glass(rect, 24.0);
+                self.column(children, id, grow(rect, -CARD_PADDING));
+            }
+            Kind::Thumbnail {
+                image,
+                selected,
+                action,
+            } => {
+                self.target(id, rect, 12.0, Control::Tap(action));
+                let shape = self.squeezed(id, rect);
+                if selected {
+                    let tint = self.theme.tint;
+                    self.fill(grow(shape, 3.0), 15.0, tint);
+                }
+                self.scene.commands.push(DrawCmd::Image {
+                    rect: shape,
+                    radius: 12.0,
+                    image,
+                });
+            }
             Kind::Scroll(children) => self.scroll(children, id, rect),
             Kind::Spacer => {}
             Kind::Toggle(on, action) => self.toggle(id, on, action, rect),
