@@ -28,7 +28,9 @@ mod png;
 mod preview;
 
 pub use lint::{Issue, Rule, check, lint};
-pub use nullui_core::{App, Environment, Insets, Size};
+pub use nullui_core::{App, Color, Environment, Insets, Size};
+#[cfg(target_os = "android")]
+pub use nullui_platform::AndroidApp;
 pub use nullui_platform::Error;
 pub use nullui_view::*;
 pub use preview::{preview, previews};
@@ -47,7 +49,7 @@ pub fn run(title: &str, state: impl View) -> Result<(), Error> {
 /// # Errors
 /// Returns an error if the event loop or the GPU cannot be set up.
 #[cfg(target_os = "android")]
-pub fn run_android(android: nullui_platform::AndroidApp, state: impl View) -> Result<(), Error> {
+pub fn run_android(android: AndroidApp, state: impl View) -> Result<(), Error> {
     nullui_platform::run_android(android, Host::new(state))
 }
 

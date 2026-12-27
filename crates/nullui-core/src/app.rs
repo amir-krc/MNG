@@ -97,6 +97,12 @@ pub trait App {
         false
     }
 
+    /// Returns whether text is being edited, so that an on-screen keyboard
+    /// should be shown.
+    fn wants_keyboard(&self) -> bool {
+        false
+    }
+
     /// Draws into the empty `scene`, `elapsed` after the previous frame.
     /// Returns whether an animation needs another frame.
     fn frame(

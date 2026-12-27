@@ -19,6 +19,8 @@
 //! # let _ = app;
 //! ```
 
+mod edit;
+mod field;
 mod host;
 mod measure;
 mod node;

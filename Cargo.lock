@@ -924,6 +924,13 @@ name = "nullui-core"
 version = "0.0.1"
 
 [[package]]
+name = "nullui-demo"
+version = "0.0.1"
+dependencies = [
+ "nullui",
+]
+
+[[package]]
 name = "nullui-layout"
 version = "0.0.1"
 

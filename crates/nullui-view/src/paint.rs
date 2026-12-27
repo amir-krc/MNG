@@ -40,6 +40,10 @@ pub(crate) struct Painter<'a, S> {
     pub elapsed: Duration,
     pub reduced_motion: bool,
     pub focus: Option<Id>,
+    /// Where text goes in the focused field.
+    pub cursor: &'a mut usize,
+    /// A press whose cursor position is still to be found.
+    pub tap: Option<f32>,
     pub reveal: bool,
     /// The pressed control and how deep.
     pub pressed: (Id, f32),
@@ -68,7 +72,7 @@ impl<S> Painter<'_, S> {
         });
     }
 
-    fn label(&mut self, rect: Rect, text: String, style: TextStyle, color: Color) {
+    pub(crate) fn label(&mut self, rect: Rect, text: String, style: TextStyle, color: Color) {
         self.scene.commands.push(DrawCmd::Text {
             rect,
             text,
@@ -293,53 +297,6 @@ impl<S> Painter<'_, S> {
         self.fill(separator, 0.0, track);
     }
 
-    fn field(&mut self, id: Id, placeholder: String, value: String, rect: Rect) {
-        let track = self.theme.track;
-        self.fill(rect, 10.0, track);
-        let inner = Rect::new(
-            rect.origin.x + 12.0,
-            rect.origin.y + 11.0,
-            (rect.size.width - 24.0).max(0.0),
-            22.0,
-        );
-        let rtl = is_rtl(if value.is_empty() {
-            &placeholder
-        } else {
-            &value
-        });
-        let width = self.text.measure(&value, BODY, f32::INFINITY).width;
-        let shown = width.min(inner.size.width);
-        self.scene.commands.push(DrawCmd::PushClip {
-            rect: inner,
-            radius: 0.0,
-        });
-        if value.is_empty() {
-            let color = self.theme.secondary;
-            self.label(inner, placeholder, BODY, color);
-        } else {
-            // Keep the end of a long value in sight.
-            let x = if rtl {
-                inner.origin.x + inner.size.width - width.max(inner.size.width)
-            } else {
-                inner.origin.x - (width - shown)
-            };
-            let area = Rect::new(x, inner.origin.y, width.max(inner.size.width), 22.0);
-            let color = self.theme.label;
-            self.label(area, value, BODY, color);
-        }
-        if self.focus == Some(id) {
-            let x = if rtl {
-                inner.origin.x + inner.size.width - shown - 2.0
-            } else {
-                inner.origin.x + shown
-            };
-            let caret = Rect::new(x.max(inner.origin.x), inner.origin.y + 1.0, 2.0, 20.0);
-            let tint = self.theme.tint;
-            self.fill(caret, 1.0, tint);
-        }
-        self.scene.commands.push(DrawCmd::PopClip);
-    }
-
     fn toggle(&mut self, id: Id, on: bool, action: Action<S>, rect: Rect) {
         let track = Rect::new(
             rect.origin.x,
@@ -509,13 +466,6 @@ fn identify_item(parent: Id, index: usize) -> Id {
     let mut hasher = DefaultHasher::new();
     (parent, "item", index).hash(&mut hasher);
     hasher.finish()
-}
-
-/// Returns whether the first letter of `text` is written right to left.
-fn is_rtl(text: &str) -> bool {
-    text.chars()
-        .find(|c| c.is_alphabetic())
-        .is_some_and(|c| matches!(c, '\u{0590}'..='\u{08ff}' | '\u{fb1d}'..='\u{fefc}'))
 }
 
 pub(crate) fn grow(rect: Rect, amount: f32) -> Rect {

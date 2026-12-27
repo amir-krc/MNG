@@ -8,11 +8,11 @@ use nullui_core::{
 use nullui_motion::Spring;
 
 use crate::View;
+use crate::edit;
 use crate::node::Action;
 use crate::paint::{MARGIN, MAX_WIDTH, Painter, THUMB};
 use crate::scroll::{Press, Scroll};
 use crate::target::{Control, Id, Target};
-use crate::theme::Theme;
 
 /// Finger travel that turns a press into a scroll.
 const SLOP: f32 = 8.0;
@@ -26,6 +26,12 @@ pub struct Host<S> {
     pressed: Id,
     depth: Spring,
     focus: Option<Id>,
+    /// The focused control is a text field.
+    typing: bool,
+    /// Where text goes, as a byte offset into the focused field.
+    cursor: usize,
+    /// A press on a field whose cursor is not placed yet.
+    tap: Option<f32>,
     /// Focus was moved by keyboard and should be scrolled into view.
     reveal: bool,
     springs: HashMap<Id, Spring>,
@@ -44,6 +50,9 @@ impl<S: View> Host<S> {
             pressed: 0,
             depth: Spring::new(0.0, 0.25, 0.7),
             focus: None,
+            typing: false,
+            cursor: usize::MAX,
+            tap: None,
             reveal: false,
             springs: HashMap::new(),
             scrolls: HashMap::new(),
@@ -127,8 +136,9 @@ impl<S: View> Host<S> {
         })
     }
 
-    /// Applies `edit` to the focused text field. Returns whether there is one.
-    fn edit(&mut self, edit: impl FnOnce(&mut String)) -> bool {
+    /// Applies `change` to the focused text field and its cursor. Returns
+    /// whether there is such a field.
+    fn edit(&mut self, change: impl FnOnce(&mut String, &mut usize)) -> bool {
         let Some(id) = self.focus else {
             return false;
         };
@@ -138,8 +148,12 @@ impl<S: View> Host<S> {
         let Control::Field { value, set } = &mut target.control else {
             return false;
         };
-        edit(value);
-        set(&mut self.state, value.clone());
+        self.cursor = edit::boundary(value, self.cursor);
+        let before = value.clone();
+        change(value, &mut self.cursor);
+        if *value != before {
+            set(&mut self.state, value.clone());
+        }
         true
     }
 
@@ -151,6 +165,8 @@ impl<S: View> Host<S> {
         let scroll = self.scroll_at(position);
         self.scrolls.values_mut().for_each(|s| s.velocity = 0.0);
         self.focus = target.and_then(|(id, field)| field.then_some(id));
+        self.typing = self.focus.is_some();
+        self.tap = self.typing.then_some(position.x);
         if target.is_none() && scroll.is_none() {
             return true;
         }
@@ -248,6 +264,10 @@ impl<S: View> Host<S> {
             None => 0,
         };
         self.focus = Some(order[next]);
+        self.typing = self.targets.iter().any(|target| {
+            target.id == order[next] && matches!(target.control, Control::Field { .. })
+        });
+        self.cursor = usize::MAX;
         self.reveal = true;
         true
     }
@@ -261,6 +281,8 @@ impl<S: View> Host<S> {
             return false;
         }
         self.targets.clear();
+        self.focus = None;
+        self.typing = false;
         true
     }
 
@@ -268,15 +290,21 @@ impl<S: View> Host<S> {
         match key {
             Key::Tab => self.move_focus(shift),
             Key::Escape => self.back(),
-            Key::Backspace => self.edit(|value| {
-                value.pop();
-            }),
-            Key::Left | Key::Right => self.focus.is_some_and(|id| {
-                self.slide(id, |_, range, value| {
-                    let step = (range.end() - range.start()) / 20.0;
-                    value + if key == Key::Left { -step } else { step }
+            Key::Backspace => self.edit(edit::delete),
+            // Space is typed text in a field, not an activation.
+            Key::Space if self.typing => false,
+            Key::Left | Key::Right => {
+                let left = key == Key::Left;
+                if self.typing {
+                    return self.edit(|value, cursor| edit::step(value, cursor, left));
+                }
+                self.focus.is_some_and(|id| {
+                    self.slide(id, |_, range, value| {
+                        let step = (range.end() - range.start()) / 20.0;
+                        value + if left { -step } else { step }
+                    })
                 })
-            }),
+            }
             Key::Enter | Key::Space => {
                 let Some(id) = self.focus else {
                     return false;
@@ -319,13 +347,17 @@ impl<S: View> App for Host<S> {
                 true
             }
             Event::Key { key, shift } => self.pressed_key(*key, *shift),
-            Event::Text(typed) => self.edit(|value| value.push_str(typed)),
+            Event::Text(typed) => self.edit(|value, cursor| edit::insert(value, cursor, typed)),
             Event::Back => self.back(),
         }
     }
 
     fn can_go_back(&self) -> bool {
         self.sheet.is_some() || self.state.can_go_back()
+    }
+
+    fn wants_keyboard(&self) -> bool {
+        self.typing
     }
 
     fn frame(
@@ -348,7 +380,7 @@ impl<S: View> App for Host<S> {
                 moving |= scroll.advance(elapsed);
             }
         }
-        let theme = Theme::new(environment.dark);
+        let theme = self.state.theme(environment.dark);
         let screen = Rect {
             origin: Point::default(),
             size: environment.size,
@@ -382,6 +414,8 @@ impl<S: View> App for Host<S> {
             elapsed,
             reduced_motion: environment.reduced_motion,
             focus: self.focus,
+            cursor: &mut self.cursor,
+            tap: self.tap.take(),
             reveal: self.reveal,
             pressed: (self.pressed, self.depth.value()),
             overlays: Vec::new(),
@@ -392,6 +426,10 @@ impl<S: View> App for Host<S> {
             seen, mut moving, ..
         } = painter;
         self.sheet = sheet;
+        // A field that left the screen takes the keyboard with it.
+        self.typing &= self.targets.iter().any(|target| {
+            Some(target.id) == self.focus && matches!(target.control, Control::Field { .. })
+        });
         self.reveal = false;
         // Forget what left the tree.
         self.springs.retain(|id, _| seen.contains(id));

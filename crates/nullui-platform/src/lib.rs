@@ -50,7 +50,7 @@ pub fn run_android(android: AndroidApp, app: impl App) -> Result<(), Error> {
 }
 
 /// What only the host system can tell.
-#[derive(Default)]
+#[cfg_attr(not(target_os = "android"), derive(Default))]
 struct Host {
     #[cfg(target_os = "android")]
     android: AndroidApp,
@@ -102,6 +102,7 @@ fn drive(events: EventLoop<()>, title: &str, app: impl App, host: Host) -> Resul
         pressed: false,
         modifiers: ModifiersState::empty(),
         composing: false,
+        keyboard: false,
         failure: None,
     };
     events.run_app(&mut runner)?;
@@ -123,6 +124,8 @@ struct Runner<A> {
     modifiers: ModifiersState,
     /// An input method is delivering the text.
     composing: bool,
+    /// Text input is allowed, which on Android shows the soft keyboard.
+    keyboard: bool,
     failure: Option<Error>,
 }
 
@@ -142,6 +145,27 @@ impl<A: App> Runner<A> {
     fn send(&mut self, event: Event) {
         if self.app.event(&event) {
             self.redraw();
+        }
+        // A tap on the field again brings back a keyboard the user dismissed.
+        let tapped = matches!(
+            event,
+            Event::Pointer {
+                phase: PointerPhase::Up,
+                ..
+            }
+        );
+        self.sync_keyboard(tapped);
+    }
+
+    fn sync_keyboard(&mut self, again: bool) {
+        let wanted = self.app.wants_keyboard();
+        if wanted == self.keyboard && !(again && wanted) {
+            return;
+        }
+        if let Some(window) = &self.window {
+            window.set_ime_allowed(wanted);
+            self.keyboard = wanted;
+            self.composing &= wanted;
         }
     }
 
@@ -187,6 +211,8 @@ impl<A: App> Runner<A> {
         let again = self.app.frame(&environment, measure, step, &mut scene);
         let shown = self.gpu.draw(&window, &mut self.text, &scene, scale);
         self.last = (again && shown).then_some(now);
+        // A field can leave the screen without any input.
+        self.sync_keyboard(false);
         if again && shown {
             window.request_redraw();
         }
@@ -213,7 +239,8 @@ impl<A: App> ApplicationHandler for Runner<A> {
             events.exit();
             return;
         }
-        window.set_ime_allowed(true);
+        window.set_ime_allowed(self.app.wants_keyboard());
+        self.keyboard = self.app.wants_keyboard();
         window.request_redraw();
         self.window = Some(window);
     }

@@ -65,7 +65,13 @@ state to each screen (and each sheet) and check them all.
 - Name buttons with verbs ("Delete photo", not "OK").
 - Design empty states: say what goes here and how to add it.
 
+## Colors
+
+Override `View::theme` to set an accent:
+`Theme { accent: Color::hex(0x8a_2be2), ..Theme::new(dark) }`.
+Set `tint` too, and run `check` for contrast.
+
 ## Limits
 
-Android builds are not yet verified on a device, Android has no soft keyboard,
-text fields edit only at the end, and there are no images or icons yet.
+Android is not yet verified on a device, Persian cannot be typed there yet (it
+displays correctly), text cannot be selected, and there are no images or icons.

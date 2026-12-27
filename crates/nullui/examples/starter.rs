@@ -5,8 +5,8 @@
 //! writes screenshots to `target/previews`.
 
 use nullui::{
-    Host, Node, View, body, button, caption, card, check, column, link, nav_bar, previews, row,
-    scroll, secondary_button, sheet, slider, spacer, tab_bar, text_field, title, toggle,
+    Node, View, body, button, caption, card, column, link, nav_bar, row, scroll, secondary_button,
+    sheet, slider, spacer, tab_bar, text_field, title, toggle,
 };
 
 const TRACKS: [(&str, &str); 6] = [
@@ -125,15 +125,25 @@ impl View for Player {
     }
 }
 
-fn main() -> Result<(), nullui::Error> {
-    let player = Player {
+/// The application as it starts. The Android demo uses it too.
+pub fn start() -> impl View {
+    player()
+}
+
+fn player() -> Player {
+    Player {
         volume: 40.0,
         ..Player::default()
-    };
+    }
+}
+
+#[cfg(not(target_os = "android"))]
+fn main() -> Result<(), nullui::Error> {
+    let player = player();
     if std::env::args().nth(1).as_deref() != Some("preview") {
         return nullui::run("Starter", player);
     }
-    let mut host = Host::new(player);
+    let mut host = nullui::Host::new(player);
     let mut issues = 0;
     for (screen, open, tab, asking) in [
         ("library", None, 0, false),
@@ -143,11 +153,11 @@ fn main() -> Result<(), nullui::Error> {
     ] {
         let state = host.state_mut();
         (state.open, state.tab, state.asking) = (open, tab, asking);
-        for issue in check(&mut host) {
+        for issue in nullui::check(&mut host) {
             println!("{screen}: {issue}");
             issues += 1;
         }
-        for path in previews(&mut host, format!("target/previews/{screen}"))? {
+        for path in nullui::previews(&mut host, format!("target/previews/{screen}"))? {
             println!("wrote {}", path.display());
         }
     }

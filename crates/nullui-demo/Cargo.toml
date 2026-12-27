@@ -1,0 +1,16 @@
+[package]
+name = "nullui-demo"
+description = "The starter app packaged for Android"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+nullui = { path = "../nullui" }

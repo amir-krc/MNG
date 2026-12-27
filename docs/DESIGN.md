@@ -25,6 +25,7 @@ API, good-looking defaults in an Apple HIG style, and tools that check output.
 | `nullui-text` | `TextMeasure` and glyph rasterization with cosmic-text | B |
 | `nullui-platform` | winit event loop driving an `App`, Android then desktop | B |
 | `nullui` | what applications depend on: `run`, `preview`, `check` | A |
+| `nullui-demo` | the starter as an Android library; `android/` packages it | A |
 
 The workspace takes every directory in `crates/`, so adding a crate needs no
 edit to the root manifest except a shared dependency line.
@@ -43,12 +44,14 @@ Animation, scroll position and focus follow that identity.
 ## Status
 
 Done: text, buttons, links, cards, columns, rows, scrolling, toggle, slider,
-text field, navigation bar, tab bar, sheet, light and dark themes, keyboard
-focus, offscreen preview and design checks.
+text field with a cursor, navigation bar, tab bar, sheet, light and dark themes,
+custom colors with `View::theme`, keyboard focus, offscreen preview and design
+checks, Android demo APK (built by CI) with the soft keyboard.
 
-Missing: Android packaging and device testing, soft keyboard and IME on
-Android, text cursor movement and selection, accessibility tree, images and
-icons, custom themes, reduced motion from the system, publishing to crates.io.
+Missing: testing on an Android device, input methods on Android (typing comes
+from the key character map, so Persian input does not work there yet), keeping
+a field above the soft keyboard, text selection and clipboard, accessibility
+tree, images and icons, reduced motion from the system, publishing to crates.io.
 
 ## Working rules
 

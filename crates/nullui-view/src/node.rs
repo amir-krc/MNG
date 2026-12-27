@@ -1,6 +1,8 @@
 use std::ops::RangeInclusive;
 use std::rc::Rc;
 
+use crate::Theme;
+
 /// Application state that can describe its own screen.
 pub trait View: Sized + 'static {
     /// Returns the screen for the current state.
@@ -13,6 +15,11 @@ pub trait View: Sized + 'static {
 
     /// Leaves the current screen, for the system back gesture and Escape.
     fn go_back(&mut self) {}
+
+    /// Returns the colors, for an app with its own accent.
+    fn theme(&self, dark: bool) -> Theme {
+        Theme::new(dark)
+    }
 }
 
 pub(crate) type Action<S> = Rc<dyn Fn(&mut S)>;
