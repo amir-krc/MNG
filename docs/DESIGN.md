@@ -34,8 +34,9 @@ edit to the root manifest except a shared dependency line.
 Changing `nullui-core` needs the project owner to agree: write the proposal in
 `docs/proposals/` and keep working.
 
-Persian and Arabic text uses Vazirmatn, bundled in `nullui-text` under the SIL
-Open Font License (`crates/nullui-text/fonts/OFL.txt`).
+All text uses Dastkhat (https://github.com/dastyar-io/dastkhat-font), the
+project owner's choice. It is bundled in `nullui-text` under the SIL Open Font
+License (`crates/nullui-text/fonts/OFL.txt`). Do not replace it.
 
 ## API
 
