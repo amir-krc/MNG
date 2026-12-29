@@ -9,6 +9,8 @@ API, good-looking defaults in an Apple HIG style, and tools that check output.
 - Write everything from this document and public platform documentation.
 - Never open, copy or port code, shaders, tests or docs from any UI framework,
   including earlier NullUI repositories.
+- One exception, asked for by the owner: the glass shader follows liquid-rust's
+  optics, with its MIT notice in `THIRD_PARTY.md`. Keep that notice.
 - Allowed dependencies (infrastructure only): `wgpu`, `winit`, `cosmic-text`,
   `bytemuck`, `pollster`, and Android glue required by `winit`. Ask before adding
   any other. Their license notices ship with applications.

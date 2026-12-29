@@ -96,7 +96,7 @@ impl<S> Painter<'_, S> {
     fn glass(&mut self, rect: Rect, radius: f32) {
         // Large panes are frosted so that text stays readable; small ones are
         // nearly clear.
-        let opacity = if rect.size.height > 90.0 { 0.3 } else { 0.18 };
+        let opacity = if rect.size.height > 90.0 { 0.54 } else { 0.46 };
         let tint = self.theme.surface.alpha(opacity);
         self.pane(rect, radius, tint);
     }
@@ -106,11 +106,11 @@ impl<S> Painter<'_, S> {
         self.scene.commands.push(DrawCmd::Shadow {
             rect,
             radius,
-            blur: 24.0,
+            blur: 30.0,
             offset: Point { x: 0.0, y: 8.0 },
-            color: Color::hex(0).alpha(0.22),
+            color: Color::hex(0).alpha(0.16),
         });
-        let blur = if rect.size.height > 90.0 { 14.0 } else { 3.0 };
+        let blur = if rect.size.height > 90.0 { 22.0 } else { 14.0 };
         self.lens(rect, radius, blur, tint);
     }
 
@@ -421,8 +421,9 @@ impl<S> Painter<'_, S> {
             drop.size.height + travel * 18.0,
         );
         let tint = self.theme.label.alpha(if moving { 0.04 } else { 0.14 });
+        // At rest a plain fill: glass lying on glass turns to mud.
         if !moving {
-            self.lens(drop, drop.size.height / 2.0, 0.0, tint);
+            self.fill(drop, drop.size.height / 2.0, tint);
         }
         for (index, (name, action)) in items.into_iter().enumerate() {
             let area = cell(index as f32);
