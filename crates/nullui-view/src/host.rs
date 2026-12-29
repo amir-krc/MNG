@@ -400,7 +400,7 @@ impl<S: View> App for Host<S> {
             scene.commands.push(DrawCmd::Fill {
                 rect: screen,
                 radius: 0.0,
-                color: theme.background.alpha(0.4),
+                color: theme.background.alpha(0.22),
             });
         }
         let safe = screen.inset(environment.safe_area);

@@ -129,6 +129,6 @@ fn an_app_can_choose_its_accent() {
     let (mut host, _) = form("");
     let accent = Color::hex(0x8a_2be2);
     assert!(frame(&mut host).commands.iter().any(
-        |command| matches!(command, DrawCmd::Glass { tint, .. } if *tint == accent.alpha(0.9))
+        |command| matches!(command, DrawCmd::Glass { tint, .. } if *tint == accent.alpha(0.92))
     ));
 }

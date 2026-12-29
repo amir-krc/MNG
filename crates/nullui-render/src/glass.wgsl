@@ -5,8 +5,9 @@
 @group(1) @binding(0) var backdrop: texture_2d<f32>;
 @group(1) @binding(1) var backdrop_sampler: sampler;
 
-const BEVEL: f32 = 34.0;
-const INDEX: f32 = 1.8;
+// Width of the curved rim, and how far its steepest part bends light.
+const BEVEL: f32 = 26.0;
+const BEND: f32 = 1.35;
 
 fn look(point: vec2<f32>) -> vec3<f32> {
     return textureSampleLevel(backdrop, backdrop_sampler, point / globals.viewport, 0.0).rgb;
@@ -28,32 +29,32 @@ fn glass(in: Varying) -> @location(0) vec4<f32> {
     );
     let outward = slope / max(length(slope), 0.0001);
 
-    let bevel = min(BEVEL * globals.scale, min(in.rect.z, in.rect.w) * 0.5);
-    let edge = clamp(1.0 + distance / max(bevel, 1.0), 0.0, 0.985);
-    let entering = asin(edge);
-    let bent = asin(edge / INDEX);
+    // A rounded rim: flat in the middle, steep at the very edge.
+    let bevel = max(min(BEVEL * globals.scale, min(in.rect.z, in.rect.w) * 0.5), 1.0);
+    let edge = clamp(1.0 + distance / bevel, 0.0, 1.0);
     let strength = clamp(in.params.z, 0.0, 1.0);
-    let shift = outward * tan(entering - bent) * bevel * strength;
+    let bend = 1.0 - sqrt(max(1.0 - edge * edge, 0.0));
+    let shift = outward * bend * bevel * BEND * strength;
     // The pane also magnifies a little, like a lens.
     let middle = in.rect.xy + in.rect.zw * 0.5;
-    let lens = (point - middle) * 0.04 * strength;
+    let lens = (point - middle) * 0.02 * strength;
     let source = point - shift - lens;
 
     // Red and blue bend differently, which fringes the rim.
-    let spread = shift * 0.14 * edge;
+    let spread = shift * 0.1;
     var color = vec3<f32>(look(source + spread).r, look(source).g, look(source - spread).b);
     let gray = dot(color, vec3<f32>(0.2126, 0.7152, 0.0722));
-    color = clamp(mix(vec3<f32>(gray), color, 1.6) * 1.04, vec3<f32>(0.0), vec3<f32>(1.0));
+    color = clamp(mix(vec3<f32>(gray), color, 1.5), vec3<f32>(0.0), vec3<f32>(1.0));
     color = mix(color, in.color.rgb, in.color.a);
 
-    // Lit from the top left, with the answering glint at the bottom right.
-    let toward_light = vec2<f32>(-0.6, -0.8);
-    let facing = pow(abs(dot(outward, toward_light)), 3.0);
-    let half_line = 0.7 * globals.scale;
+    // A hairline that catches light from the top left and answers at the
+    // bottom right.
+    let toward_light = vec2<f32>(-0.55, -0.83);
+    let facing = pow(abs(dot(outward, toward_light)), 4.0);
+    let half_line = 0.5 * globals.scale;
     let line = clamp(half_line + 0.5 - abs(distance + half_line), 0.0, 1.0);
-    let glow = exp(distance / (7.0 * globals.scale));
-    let sheen = max(0.0, 1.0 - (point.y - in.rect.y) / max(in.rect.w * 0.5, 1.0));
-    let light = line * (0.18 + 0.75 * facing) + glow * (0.04 + 0.22 * facing) + sheen * sheen * 0.06;
+    let glow = exp(distance / (3.0 * globals.scale));
+    let light = line * (0.14 + 0.55 * facing) + glow * 0.14 * facing;
     color = mix(color, vec3<f32>(1.0), clamp(light, 0.0, 1.0));
     return vec4<f32>(color, coverage);
 }

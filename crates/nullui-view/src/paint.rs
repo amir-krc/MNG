@@ -94,7 +94,10 @@ impl<S> Painter<'_, S> {
     }
 
     fn glass(&mut self, rect: Rect, radius: f32) {
-        let tint = self.theme.surface.alpha(0.32);
+        // Large panes are frosted so that text stays readable; small ones are
+        // nearly clear.
+        let opacity = if rect.size.height > 90.0 { 0.3 } else { 0.18 };
+        let tint = self.theme.surface.alpha(opacity);
         self.pane(rect, radius, tint);
     }
 
@@ -107,7 +110,8 @@ impl<S> Painter<'_, S> {
             offset: Point { x: 0.0, y: 8.0 },
             color: Color::hex(0).alpha(0.22),
         });
-        self.lens(rect, radius, 7.0, tint);
+        let blur = if rect.size.height > 90.0 { 14.0 } else { 3.0 };
+        self.lens(rect, radius, blur, tint);
     }
 
     fn lens(&mut self, rect: Rect, radius: f32, blur: f32, tint: Color) {
@@ -312,7 +316,7 @@ impl<S> Painter<'_, S> {
         let radius = rect.size.height / 2.0;
         self.target(id, rect, radius, Control::Tap(action));
         let (tint, text) = if prominent {
-            (self.theme.accent.alpha(0.9), WHITE)
+            (self.theme.accent.alpha(0.92), WHITE)
         } else {
             (self.theme.track, self.theme.tint)
         };
@@ -405,17 +409,21 @@ impl<S> Painter<'_, S> {
                 inner.size.height,
             )
         };
-        // The selection is a drop of glass that stretches as it travels.
+        // The selection is a drop of glass. At rest it lies under its label;
+        // travelling, it swells over the bar and magnifies what it passes.
         let travel = (goal - position).abs().min(1.0);
+        let moving = travel > 0.02;
         let drop = cell(position);
         let drop = Rect::new(
-            drop.origin.x - width * travel * 0.2,
-            drop.origin.y + drop.size.height * travel * 0.08,
-            drop.size.width * (1.0 + travel * 0.4),
-            drop.size.height * (1.0 - travel * 0.16),
+            drop.origin.x - width * travel * 0.18,
+            drop.origin.y - travel * 9.0,
+            drop.size.width * (1.0 + travel * 0.36),
+            drop.size.height + travel * 18.0,
         );
-        let tint = self.theme.label.alpha(0.14);
-        self.lens(drop, drop.size.height / 2.0, 1.0, tint);
+        let tint = self.theme.label.alpha(if moving { 0.04 } else { 0.14 });
+        if !moving {
+            self.lens(drop, drop.size.height / 2.0, 0.0, tint);
+        }
         for (index, (name, action)) in items.into_iter().enumerate() {
             let area = cell(index as f32);
             let item = identify_item(id, index);
@@ -426,6 +434,9 @@ impl<S> Painter<'_, S> {
                 self.theme.label
             };
             self.centered(area, name, HEADLINE, color);
+        }
+        if moving {
+            self.lens(drop, drop.size.height / 2.0, 0.0, tint);
         }
     }
 
